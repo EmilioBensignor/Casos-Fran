@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Procesador de casos judiciales</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .dropzone.drag-over { border-color: #7c3aed; background-color: rgba(124, 58, 237, 0.06); }
+  .step-num { font-variant-numeric: tabular-nums; }
+  textarea.prompt-area { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Courier New", monospace; }
+  .scrollbar-slim::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scrollbar-slim::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .scrollbar-slim::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  .scrollbar-slim::-webkit-scrollbar-track { background: transparent; }
+  /* Focus visible más prolijo para accesibilidad */
+  :focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: none; }
+</style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+
+<!-- Nav sticky -->
+<nav class="sticky top-0 z-30 w-full bg-white/80 border-b border-solid border-slate-200 backdrop-blur-md">
+  <div class="w-full max-w-4xl mx-auto flex items-center gap-1 sm:gap-2 px-5 md:px-8 py-3">
+    <button data-step="1" class="step-tab flex-1 sm:flex-none rounded-lg text-sm font-medium transition-colors cursor-pointer px-3 sm:px-4 py-2">
+      <span class="hidden sm:inline">1. Preparar caso</span>
+      <span class="sm:hidden">1. Preparar</span>
+    </button>
+    <button data-step="2" class="step-tab flex-1 sm:flex-none rounded-lg text-sm font-medium transition-colors cursor-pointer px-3 sm:px-4 py-2">
+      <span class="hidden sm:inline">2. Procesar respuesta</span>
+      <span class="sm:hidden">2. Procesar</span>
+    </button>
+    <button data-step="3" class="step-tab flex-1 sm:flex-none rounded-lg text-sm font-medium transition-colors cursor-pointer px-3 sm:px-4 py-2">
+      <span class="hidden sm:inline">3. Resultado</span>
+      <span class="sm:hidden">3. Listo</span>
+    </button>
+  </div>
+</nav>
+
+<div class="w-full max-w-4xl mx-auto px-5 md:px-8 py-8 md:py-12">
+
+  <header class="mb-10 md:mb-12">
+    <h1 class="text-2xl md:text-3xl text-slate-900 font-semibold tracking-tight">Procesador de casos judiciales</h1>
+    <p class="text-slate-600 text-sm md:text-base mt-2">Subí, transcribí y exportá expedientes en 3 pasos.</p>
+  </header>
+
+  <section id="section-1" class="step-view flex gap-5 md:gap-8">
+    <div class="step-num shrink-0 text-5xl md:text-6xl text-violet-600 font-bold leading-none">1</div>
+    <div class="flex-1 min-w-0">
+      <h2 class="text-xl md:text-2xl text-slate-900 font-semibold mb-1">Subí las imágenes del caso</h2>
+      <p class="text-slate-600 text-sm mb-6">Ingresá el ID y arrastrá los JPG/PNG del expediente.</p>
+
+      <div class="mb-5">
+        <label for="case-id" class="block text-xs uppercase tracking-wider text-slate-500 font-medium mb-2">ID del caso</label>
+        <input
+          id="case-id"
+          type="text"
+          placeholder="ej: legajo-4521 o 1887-03"
+          class="w-full bg-white border border-solid border-slate-300 hover:border-slate-400 focus:border-violet-500 rounded-lg text-slate-900 placeholder:text-slate-400 transition-colors outline-none focus:ring-4 focus:ring-violet-500/15 px-4 py-3"
+        />
+        <p class="text-xs text-slate-500 mt-2">Cualquier nombre único que te sirva para identificar este caso. Se usará para nombrar los archivos finales.</p>
+      </div>
+
+      <div
+        id="dropzone"
+        class="dropzone w-full flex flex-col items-center justify-center bg-slate-100 hover:bg-slate-50 border-2 border-dashed border-slate-300 hover:border-violet-400 rounded-xl text-center cursor-pointer transition-colors px-6 py-10 mb-4"
+      >
+        <svg class="w-10 h-10 text-slate-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.9 5 5 0 019.9-1.6 5.5 5.5 0 011.98 10.5M12 12v9m0-9l-3 3m3-3l3 3"/>
+        </svg>
+        <p class="text-slate-700 text-sm font-medium">Arrastrá las imágenes acá o hacé click</p>
+        <p class="text-slate-500 text-xs mt-1">JPG o PNG · podés cargar varias a la vez</p>
+        <input id="file-input" type="file" accept="image/jpeg,image/png" multiple class="hidden" />
+      </div>
+
+      <div id="file-list" class="hidden mb-5">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs uppercase tracking-wider text-slate-500 font-medium">
+            Archivos cargados (<span id="file-count">0</span>)
+          </span>
+          <button id="clear-files" class="text-xs text-slate-500 hover:text-violet-600 font-medium transition-colors cursor-pointer">Vaciar lista</button>
+        </div>
+        <div id="file-list-items" class="max-h-72 overflow-y-auto scrollbar-slim grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
+      </div>
+
+      <button
+        id="prepare-btn"
+        disabled
+        class="w-full flex items-center justify-center gap-2 bg-violet-600 enabled:hover:bg-violet-700 disabled:bg-slate-200 disabled:text-slate-400 rounded-lg shadow-sm enabled:hover:shadow text-white font-semibold transition-all disabled:cursor-not-allowed cursor-pointer px-6 py-3"
+      >
+        <span id="prepare-btn-text">Preparar paquete</span>
+      </button>
+
+      <div id="progress" class="hidden mt-4">
+        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div id="progress-bar" class="h-full bg-violet-600 transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <p id="progress-text" class="text-xs text-center text-slate-600 mt-2">Procesando…</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="section-2" class="step-view hidden gap-5 md:gap-8">
+    <div class="step-num shrink-0 text-5xl md:text-6xl text-violet-600 font-bold leading-none">2</div>
+    <div class="flex-1 min-w-0">
+      <h2 class="text-xl md:text-2xl text-slate-900 font-semibold mb-1">Pegá el resultado de Gemini</h2>
+      <p class="text-slate-600 text-sm leading-relaxed mb-5">
+        En la pestaña de AI Studio: elegí <span class="text-slate-900 font-medium">Gemini 2.5 Pro</span>,
+        pegá el prompt, arrastrá las imágenes del zip, apretá <span class="text-slate-900 font-medium">Run</span>.
+        Cuando termine, copiá toda la respuesta y pegala acá abajo.
+      </p>
+
+      <div class="mb-5">
+        <label for="case-id-2" class="block text-xs uppercase tracking-wider text-slate-500 font-medium mb-2">ID del caso</label>
+        <input
+          id="case-id-2"
+          type="text"
+          placeholder="ej: legajo-4521 o 1887-03"
+          class="w-full bg-white border border-solid border-slate-300 hover:border-slate-400 focus:border-violet-500 rounded-lg text-slate-900 placeholder:text-slate-400 transition-colors outline-none focus:ring-4 focus:ring-violet-500/15 px-4 py-3"
+        />
+        <p class="text-xs text-slate-500 mt-2">Se usará para nombrar los archivos finales.</p>
+      </div>
+
+      <div class="flex items-center justify-between mb-2">
+        <label for="gemini-output" class="block text-xs uppercase tracking-wider text-slate-500 font-medium">Respuesta de Gemini</label>
+        <button id="clear-output-btn" class="text-xs text-slate-500 hover:text-violet-600 font-medium transition-colors cursor-pointer">Limpiar</button>
+      </div>
+
+      <textarea
+        id="gemini-output"
+        placeholder="Pegá acá la respuesta completa de Gemini…"
+        class="prompt-area w-full bg-white border border-solid border-slate-300 hover:border-slate-400 focus:border-violet-500 rounded-lg text-slate-900 placeholder:text-slate-400 transition-colors outline-none focus:ring-4 focus:ring-violet-500/15 p-4 mb-4"
+        style="min-height: 400px; font-size: 13px;"
+      ></textarea>
+
+      <button
+        id="generate-btn"
+        disabled
+        class="w-full flex items-center justify-center gap-2 bg-violet-600 enabled:hover:bg-violet-700 disabled:bg-slate-200 disabled:text-slate-400 rounded-lg shadow-sm enabled:hover:shadow text-white font-semibold transition-all disabled:cursor-not-allowed cursor-pointer px-6 py-3"
+      >
+        Generar archivos finales
+      </button>
+    </div>
+  </section>
+
+  <section id="section-3" class="step-view hidden gap-5 md:gap-8">
+    <div class="step-num shrink-0 text-5xl md:text-6xl text-violet-600 font-bold leading-none">3</div>
+    <div class="flex-1 min-w-0">
+      <h2 class="text-xl md:text-2xl text-slate-900 font-semibold mb-1">Listo</h2>
+      <p id="downloads-empty" class="text-slate-600 text-sm mb-6">Todavía no procesaste un caso. Andá al paso 2 y generá los archivos.</p>
+      <p id="downloads-intro" class="hidden text-slate-600 text-sm mb-6">Se descargaron los siguientes archivos:</p>
+
+      <ul id="downloads-list" class="flex flex-col gap-2 mb-6"></ul>
+
+      <button
+        id="reset-btn"
+        class="w-full sm:w-auto bg-white hover:bg-slate-50 border border-solid border-slate-300 hover:border-slate-400 rounded-lg shadow-sm text-slate-900 font-semibold transition-colors cursor-pointer px-6 py-3"
+      >
+        Procesar otro caso
+      </button>
+    </div>
+  </section>
+
+</div>
+
+<div id="prompt-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+  <div class="w-full max-w-2xl flex flex-col bg-white border border-solid border-slate-200 rounded-xl shadow-2xl overflow-hidden" style="max-height: 80vh;">
+    <div class="flex items-center justify-between border-b border-solid border-slate-200 px-5 py-4">
+      <h3 class="text-lg text-slate-900 font-semibold">Copiá el prompt manualmente</h3>
+      <button id="modal-close" class="text-slate-400 hover:text-slate-900 text-2xl leading-none cursor-pointer">&times;</button>
+    </div>
+    <div class="flex-1 overflow-y-auto scrollbar-slim p-5">
+      <p class="text-slate-600 text-sm mb-3">No se pudo copiar al portapapeles automáticamente. Apretá el botón de abajo o seleccionalo todo.</p>
+      <textarea id="modal-prompt-text" readonly class="prompt-area w-full bg-slate-50 border border-solid border-slate-200 rounded-lg text-slate-900 outline-none p-3" style="height: 300px; font-size: 12px;"></textarea>
+    </div>
+    <div class="flex justify-end gap-2 border-t border-solid border-slate-200 px-5 py-4">
+      <button id="modal-copy" class="bg-violet-600 hover:bg-violet-700 rounded-lg shadow-sm text-white font-semibold transition-colors cursor-pointer px-5 py-2">Copiar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de error de parseo -->
+<div id="error-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+  <div class="w-full max-w-2xl flex flex-col bg-white border border-solid border-slate-200 rounded-xl shadow-2xl overflow-hidden" style="max-height: 85vh;">
+    <div class="flex items-center justify-between border-b border-solid border-slate-200 px-5 py-4">
+      <h3 class="text-lg text-red-600 font-semibold">No se pudo procesar la respuesta</h3>
+      <button id="error-modal-close" class="text-slate-400 hover:text-slate-900 text-2xl leading-none cursor-pointer">&times;</button>
+    </div>
+    <div class="flex-1 overflow-y-auto scrollbar-slim p-5">
+      <p id="error-modal-message" class="text-slate-700 text-sm mb-4"></p>
+      <p class="text-xs uppercase tracking-wider text-slate-500 font-medium mb-2">Esto fue lo que devolvió Gemini (primeros 1500 caracteres):</p>
+      <pre id="error-modal-preview" class="prompt-area w-full max-h-72 overflow-auto scrollbar-slim bg-slate-50 border border-solid border-slate-200 rounded-lg text-slate-700 text-xs whitespace-pre-wrap break-words p-3"></pre>
+    </div>
+    <div class="flex flex-col sm:flex-row sm:justify-end gap-2 border-t border-solid border-slate-200 px-5 py-4">
+      <button id="error-modal-back" class="bg-white hover:bg-slate-50 border border-solid border-slate-300 hover:border-slate-400 rounded-lg text-slate-900 font-medium transition-colors cursor-pointer px-5 py-2">Volver a editar</button>
+      <button id="error-modal-copy" class="bg-violet-600 hover:bg-violet-700 rounded-lg shadow-sm text-white font-medium transition-colors cursor-pointer px-5 py-2">Copiar respuesta</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const state = {
+  files: [],
+  zipBlob: null,
+  caseId: '',
+};
+
+const STORAGE_KEYS = {
+  idCaso: 'casos-judiciales:idCaso',
+  respuesta: 'casos-judiciales:respuesta',
+};
+
+const $ = (id) => document.getElementById(id);
+
+// === Tabs / vistas ===
+const stepTabs = document.querySelectorAll('.step-tab');
+const stepViews = {
+  1: $('section-1'),
+  2: $('section-2'),
+  3: $('section-3'),
+};
+
+function showStep(n) {
+  for (const k of Object.keys(stepViews)) {
+    const view = stepViews[k];
+    if (Number(k) === Number(n)) {
+      view.classList.remove('hidden');
+      view.classList.add('flex');
+    } else {
+      view.classList.add('hidden');
+      view.classList.remove('flex');
+    }
+  }
+  stepTabs.forEach(tab => {
+    const active = Number(tab.dataset.step) === Number(n);
+    tab.classList.toggle('bg-violet-600', active);
+    tab.classList.toggle('text-white', active);
+    tab.classList.toggle('shadow-sm', active);
+    tab.classList.toggle('text-slate-600', !active);
+    tab.classList.toggle('hover:text-slate-900', !active);
+    tab.classList.toggle('hover:bg-slate-100', !active);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+stepTabs.forEach(tab => {
+  tab.addEventListener('click', () => showStep(tab.dataset.step));
+});
+
+// Vista inicial
+showStep(1);
+
+// === Sección 1 ===
+const caseIdInput = $('case-id');
+const dropzone = $('dropzone');
+const fileInput = $('file-input');
+const fileListWrap = $('file-list');
+const fileListItems = $('file-list-items');
+const fileCount = $('file-count');
+const clearFilesBtn = $('clear-files');
+const prepareBtn = $('prepare-btn');
+const progress = $('progress');
+const progressBar = $('progress-bar');
+const progressText = $('progress-text');
+
+function defaultCaseId() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `caso-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+}
+
+function applyDefaultCaseId() {
+  const id = defaultCaseId();
+  caseIdInput.value = id;
+  state.caseId = id;
+  saveToStorage(STORAGE_KEYS.idCaso, id);
+  syncCaseIdToStep2(id);
+  refreshPrepareBtn();
+}
+
+function saveToStorage(key, value) {
+  try {
+    if (value == null || value === '') localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch (_) {}
+}
+function readFromStorage(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+
+caseIdInput.addEventListener('input', () => {
+  state.caseId = caseIdInput.value.trim();
+  saveToStorage(STORAGE_KEYS.idCaso, state.caseId);
+  syncCaseIdToStep2(state.caseId);
+  refreshPrepareBtn();
+});
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+clearFilesBtn.addEventListener('click', () => {
+  state.files.forEach(f => URL.revokeObjectURL(f.url));
+  state.files = [];
+  renderFileList();
+});
+
+function handleFiles(fileList) {
+  const added = [];
+  const rejected = [];
+  for (const file of fileList) {
+    if (file.type === 'image/jpeg' || file.type === 'image/png') {
+      added.push({
+        file,
+        url: URL.createObjectURL(file),
+        name: file.name,
+      });
+    } else {
+      rejected.push(file.name);
+    }
+  }
+  state.files.push(...added);
+  renderFileList();
+  if (rejected.length) {
+    alert('Estos archivos no son JPG/PNG y se ignoraron:\n\n' + rejected.join('\n'));
+  }
+  fileInput.value = '';
+}
+
+function renderFileList() {
+  fileCount.textContent = state.files.length;
+  if (state.files.length === 0) {
+    fileListWrap.classList.add('hidden');
+  } else {
+    fileListWrap.classList.remove('hidden');
+    fileListItems.innerHTML = state.files.map((f, i) => `
+      <div class="relative group bg-white border border-solid border-slate-200 rounded-lg shadow-sm overflow-hidden">
+        <div class="aspect-square bg-slate-100">
+          <img src="${f.url}" alt="${escapeHtml(f.name)}" class="w-full h-full object-cover" />
+        </div>
+        <div class="absolute top-1 left-1 bg-slate-900/80 rounded text-white text-[10px] font-semibold px-1.5 py-0.5">
+          ${String(i + 1).padStart(2, '0')}
+        </div>
+        <button data-i="${i}" aria-label="Eliminar imagen ${i + 1}" class="remove-file w-5 h-5 flex items-center justify-center absolute top-1 right-1 bg-slate-900/80 hover:bg-red-600 rounded text-white text-xs cursor-pointer transition-colors">x</button>
+        <div class="bg-white text-slate-600 text-[10px] truncate px-2 py-1.5">${escapeHtml(f.name)}</div>
+      </div>
+    `).join('');
+    fileListItems.querySelectorAll('.remove-file').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const i = parseInt(e.currentTarget.dataset.i);
+        URL.revokeObjectURL(state.files[i].url);
+        state.files.splice(i, 1);
+        renderFileList();
+      });
+    });
+  }
+  refreshPrepareBtn();
+}
+
+function refreshPrepareBtn() {
+  prepareBtn.disabled = !(state.caseId && state.files.length > 0);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+prepareBtn.addEventListener('click', async () => {
+  prepareBtn.disabled = true;
+  progress.classList.remove('hidden');
+  progressBar.style.width = '0%';
+
+  try {
+    const zip = new JSZip();
+    const total = state.files.length;
+    for (let i = 0; i < total; i++) {
+      progressText.textContent = `Procesando imagen ${i + 1} de ${total}…`;
+      const blob = await resizeImage(state.files[i].file, 1600, 0.8);
+      const idx = String(i + 1).padStart(2, '0');
+      zip.file(`${idx}.jpg`, blob);
+      progressBar.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
+      await new Promise(r => setTimeout(r, 0));
+    }
+
+    progressText.textContent = 'Generando ZIP…';
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    state.zipBlob = zipBlob;
+
+    triggerDownload(zipBlob, `${state.caseId}-imagenes.zip`);
+
+    const prompt = buildPrompt(state.caseId);
+    await copyToClipboard(prompt);
+
+    window.open('https://aistudio.google.com/', '_blank');
+
+    showStep(2);
+    geminiOutput.focus({ preventScroll: true });
+
+    progressText.textContent = '¡Listo! Pasá al paso 2.';
+  } catch (err) {
+    console.error(err);
+    alert('Hubo un error preparando el paquete:\n\n' + err.message);
+    progress.classList.add('hidden');
+  } finally {
+    prepareBtn.disabled = false;
+  }
+});
+
+function resizeImage(file, maxSide, quality) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > height && width > maxSide) {
+        height = Math.round(height * (maxSide / width));
+        width = maxSide;
+      } else if (height >= width && height > maxSide) {
+        width = Math.round(width * (maxSide / height));
+        height = maxSide;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        blob => blob ? resolve(blob) : reject(new Error('No se pudo generar JPEG')),
+        'image/jpeg',
+        quality
+      );
+    };
+    img.onerror = () => reject(new Error('No se pudo leer la imagen ' + file.name));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    throw new Error('Clipboard API no disponible');
+  } catch (e) {
+    showPromptModal(text);
+    return false;
+  }
+}
+
+const promptModal = $('prompt-modal');
+const modalText = $('modal-prompt-text');
+const modalCopy = $('modal-copy');
+const modalClose = $('modal-close');
+
+function showPromptModal(text) {
+  modalText.value = text;
+  promptModal.classList.remove('hidden');
+}
+modalClose.addEventListener('click', () => promptModal.classList.add('hidden'));
+promptModal.addEventListener('click', (e) => {
+  if (e.target === promptModal) promptModal.classList.add('hidden');
+});
+modalCopy.addEventListener('click', async () => {
+  modalText.select();
+  try {
+    await navigator.clipboard.writeText(modalText.value);
+    modalCopy.textContent = '¡Copiado!';
+    setTimeout(() => { modalCopy.textContent = 'Copiar'; }, 1500);
+  } catch {
+    try { document.execCommand('copy'); } catch (e) {}
+    modalCopy.textContent = '¡Copiado!';
+    setTimeout(() => { modalCopy.textContent = 'Copiar'; }, 1500);
+  }
+});
+
+// === Modal de error de parseo ===
+const errorModal = $('error-modal');
+const errorModalMessage = $('error-modal-message');
+const errorModalPreview = $('error-modal-preview');
+const errorModalClose = $('error-modal-close');
+const errorModalBack = $('error-modal-back');
+const errorModalCopy = $('error-modal-copy');
+let errorModalFullText = '';
+
+function showErrorModal(message, fullText) {
+  errorModalMessage.textContent = message;
+  errorModalFullText = fullText || '';
+  errorModalPreview.textContent = errorModalFullText.slice(0, 1500) || '(respuesta vacía)';
+  errorModal.classList.remove('hidden');
+}
+function hideErrorModal() { errorModal.classList.add('hidden'); }
+
+errorModalClose.addEventListener('click', hideErrorModal);
+errorModalBack.addEventListener('click', hideErrorModal);
+errorModal.addEventListener('click', (e) => {
+  if (e.target === errorModal) hideErrorModal();
+});
+errorModalCopy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(errorModalFullText);
+    errorModalCopy.textContent = '¡Copiado!';
+    setTimeout(() => { errorModalCopy.textContent = 'Copiar respuesta'; }, 1500);
+  } catch {
+    try { document.execCommand('copy'); } catch (e) {}
+    errorModalCopy.textContent = '¡Copiado!';
+    setTimeout(() => { errorModalCopy.textContent = 'Copiar respuesta'; }, 1500);
+  }
+});
+
+// === Sección 2 ===
+const caseIdInput2 = $('case-id-2');
+const geminiOutput = $('gemini-output');
+const generateBtn = $('generate-btn');
+const clearOutputBtn = $('clear-output-btn');
+
+let outputSaveTimer = null;
+
+function syncCaseIdToStep2(id) {
+  // Se llama desde la sección 1 cuando cambia el ID. No sobrescribe si el usuario
+  // ya editó el del paso 2 a algo distinto manualmente y no está vacío.
+  if (!caseIdInput2) return;
+  caseIdInput2.value = id;
+  refreshGenerateBtn();
+}
+
+function refreshGenerateBtn() {
+  const hasId = caseIdInput2.value.trim().length > 0;
+  const hasText = geminiOutput.value.trim().length > 0;
+  generateBtn.disabled = !(hasId && hasText);
+}
+
+caseIdInput2.addEventListener('input', () => {
+  saveToStorage(STORAGE_KEYS.idCaso, caseIdInput2.value.trim());
+  // Mantener sincronizado el del paso 1 también
+  if (caseIdInput.value !== caseIdInput2.value) {
+    caseIdInput.value = caseIdInput2.value;
+    state.caseId = caseIdInput2.value.trim();
+    refreshPrepareBtn();
+  }
+  refreshGenerateBtn();
+});
+
+geminiOutput.addEventListener('input', () => {
+  refreshGenerateBtn();
+  // Debounce 500ms al guardar en storage
+  clearTimeout(outputSaveTimer);
+  outputSaveTimer = setTimeout(() => {
+    saveToStorage(STORAGE_KEYS.respuesta, geminiOutput.value);
+  }, 500);
+});
+
+clearOutputBtn.addEventListener('click', () => {
+  if (!geminiOutput.value) return;
+  if (!confirm('¿Borrar el contenido del cuadro de respuesta?')) return;
+  geminiOutput.value = '';
+  saveToStorage(STORAGE_KEYS.respuesta, '');
+  refreshGenerateBtn();
+  geminiOutput.focus();
+});
+
+generateBtn.addEventListener('click', async () => {
+  generateBtn.disabled = true;
+  const originalText = generateBtn.textContent;
+  generateBtn.textContent = 'Generando…';
+  const caseId = caseIdInput2.value.trim();
+  const text = geminiOutput.value;
+  try {
+    await generateAllFiles(text, caseId);
+    // Éxito: limpiar storage e inputs
+    saveToStorage(STORAGE_KEYS.respuesta, '');
+    saveToStorage(STORAGE_KEYS.idCaso, '');
+    geminiOutput.value = '';
+  } catch (err) {
+    console.error(err);
+    if (err && err.isParseError) {
+      showErrorModal(err.message, err.fullText);
+    } else {
+      alert(err.message || String(err));
+    }
+  } finally {
+    generateBtn.textContent = originalText;
+    refreshGenerateBtn();
+  }
+});
+
+async function generateAllFiles(text, caseId) {
+  if (!caseId) {
+    const e = new Error('Falta el ID del caso.');
+    throw e;
+  }
+
+  // Lanza un error de parseo estructurado: el modal de error lo muestra con preview
+  const fail = (msg) => {
+    const e = new Error(msg);
+    e.isParseError = true;
+    e.fullText = text;
+    throw e;
+  };
+
+  // Regex tolerantes (0-6 #, espacios opcionales, fin de línea)
+  const reCasos    = /^\s*#{0,6}\s*CSV_CASOS\s*$/m;
+  const reTestigos = /^\s*#{0,6}\s*CSV_TESTIGOS\s*$/m;
+  const reDocx     = /^\s*#{0,6}\s*DOCX\s*$/m;
+
+  const formatHint = ' Esto puede pasar si Gemini no respetó el formato pedido.';
+
+  // Buscar headers
+  const mCasos = reCasos.exec(text);
+  if (!mCasos) fail('Falta la sección CSV_CASOS.' + formatHint);
+
+  const mTestigos = reTestigos.exec(text);
+  if (!mTestigos) fail('Falta la sección CSV_TESTIGOS.' + formatHint);
+
+  const mDocx = reDocx.exec(text);
+  if (!mDocx) fail('Falta la sección DOCX.' + formatHint);
+
+  // Inicio del contenido tras cada header
+  const afterCasos    = mCasos.index + mCasos[0].length;
+  const afterTestigos = mTestigos.index + mTestigos[0].length;
+
+  // Bloque de CSV_CASOS: termina al empezar CSV_TESTIGOS
+  const casosCsv = extractCsvBlock(text, afterCasos, mTestigos.index);
+  if (!casosCsv) fail('No se pudo extraer el contenido de CSV_CASOS.' + formatHint);
+
+  // Bloque de CSV_TESTIGOS: termina al empezar DOCX
+  const testigosCsv = extractCsvBlock(text, afterTestigos, mDocx.index);
+  if (!testigosCsv) fail('No se pudo extraer el contenido de CSV_TESTIGOS.' + formatHint);
+
+  // DOCX: desde el final del header hasta el fin del texto
+  const docxMdRaw = text.slice(mDocx.index + mDocx[0].length).replace(/^\s*\n/, '');
+  if (!docxMdRaw.trim()) fail('La sección DOCX está vacía.' + formatHint);
+
+  // === Extraer transcripciones por imagen y reconstruir el anexo del DOCX ===
+  // Ventana de búsqueda: desde el inicio hasta CSV_CASOS (donde están "Imagen N" y "Síntesis del caso").
+  const scope = text.slice(0, mCasos.index);
+  const transcripciones = extractTranscripciones(scope);
+
+  // Detectar si el bloque DOCX original tiene el header de anexo
+  const reAnexo = /^\s*#{0,6}\s*Anexo:?\s*transcripciones\s+completas\s*$/im;
+  const mAnexo = reAnexo.exec(docxMdRaw);
+
+  console.log('Transcripciones detectadas:', transcripciones.length);
+  console.log('CSV_CASOS encontrado:', !!casosCsv);
+  console.log('CSV_TESTIGOS encontrado:', !!testigosCsv);
+  console.log('DOCX encontrado:', !!docxMdRaw);
+  console.log('Anexo placeholder en DOCX:', /Anexo/.test(docxMdRaw));
+
+  // Si después del paso de extracción quedan menos de 2 transcripciones,
+  // mostrar el modal de error con preview en lugar de alert genérico.
+  if (transcripciones.length < 2) {
+    fail(
+      `Solo se detectaron ${transcripciones.length} transcripciones por imagen (se esperaban 2 o más). ` +
+      'Revisá si la respuesta de Gemini incluye headers tipo "Imagen 1", "Imagen 2", etc.'
+    );
+  }
+
+  let docxMd;
+  const anexoBody = transcripciones.join('\n\n');
+  if (mAnexo) {
+    // Cortar hasta el final del header del anexo (inclusive) y reemplazar el resto
+    const headerEnd = mAnexo.index + mAnexo[0].length;
+    const before = docxMdRaw.slice(0, headerEnd);
+    docxMd = `${before}\n\n${anexoBody}\n`;
+  } else {
+    // Agregar el header al final
+    docxMd = `${docxMdRaw.replace(/\s+$/, '')}\n\n## Anexo: transcripciones completas\n\n${anexoBody}\n`;
+  }
+
+  console.log('Longitud final del bloque DOCX (chars):', docxMd.length);
+
+  const docxBlob = await markdownToDocx(docxMd);
+  const xlsxBlob = buildXlsx(casosCsv, testigosCsv);
+
+  const filenames = {
+    xlsx: `${caseId}-datos.xlsx`,
+    docx: `${caseId}-resumen.docx`,
+  };
+
+  triggerDownload(xlsxBlob, filenames.xlsx);
+  await sleep(150);
+  triggerDownload(docxBlob, filenames.docx);
+
+  showSection3(filenames);
+}
+
+// === CSV → XLSX ===
+// Toma los dos CSV (con separador ;) y arma un workbook con dos hojas.
+function buildXlsx(casosCsv, testigosCsv) {
+  const wb = XLSX.utils.book_new();
+
+  const wsCasos = XLSX.utils.aoa_to_sheet(parseCsv(casosCsv));
+  autoFitColumns(wsCasos);
+  XLSX.utils.book_append_sheet(wb, wsCasos, 'casos');
+
+  const wsTestigos = XLSX.utils.aoa_to_sheet(parseCsv(testigosCsv));
+  autoFitColumns(wsTestigos);
+  XLSX.utils.book_append_sheet(wb, wsTestigos, 'testigos');
+
+  const arrayBuffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  return new Blob([arrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
+
+// Parser de CSV con separador ; — soporta valores entre comillas dobles
+// con escapes "" para comillas internas. Devuelve array de arrays (AOA).
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; }
+        else { inQuotes = false; }
+      } else {
+        cell += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ';') {
+        row.push(cell);
+        cell = '';
+      } else if (ch === '\n') {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = '';
+      } else if (ch === '\r') {
+        // ignorar, esperamos \n
+      } else {
+        cell += ch;
+      }
+    }
+  }
+  // último valor / fila
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  // descartar filas totalmente vacías al final
+  while (rows.length && rows[rows.length - 1].every(c => c === '')) rows.pop();
+  return rows;
+}
+
+// Calcula ancho aproximado por columna basado en el contenido.
+function autoFitColumns(ws) {
+  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+  const cols = [];
+  for (let C = range.s.c; C <= range.e.c; C++) {
+    let maxLen = 10;
+    for (let R = range.s.r; R <= range.e.r; R++) {
+      const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })];
+      if (cell && cell.v != null) {
+        const len = String(cell.v).length;
+        if (len > maxLen) maxLen = len;
+      }
+    }
+    cols.push({ wch: Math.min(maxLen + 2, 60) });
+  }
+  ws['!cols'] = cols;
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Extrae cada bloque "Imagen N" como string completo (incluye el header).
+// Acepta el header con cualquier cantidad de # o sin almohadillas (texto plano).
+// El delimitador de fin de cada bloque es el siguiente match del MISMO patrón
+// o el header "Síntesis del caso", lo que venga primero.
+function extractTranscripciones(scope) {
+  // /^\s*Imagen\s+(\d+)\s*$/gm — anchor estricto a línea completa, ignora # opcional.
+  // Aceptamos `#{0,6}` opcional al inicio para tolerar "## Imagen 1" también.
+  const reImagen = /^\s*#{0,6}\s*Imagen\s+(\d+)\s*$/gm;
+  const reSintesis = /^\s*#{0,6}\s*Síntesis del caso\s*$/im;
+
+  reImagen.lastIndex = 0;
+  const matches = [];
+  let m;
+  while ((m = reImagen.exec(scope)) !== null) {
+    matches.push({ start: m.index, num: parseInt(m[1], 10) });
+  }
+  if (matches.length === 0) return [];
+
+  const sintesisMatch = reSintesis.exec(scope);
+  const hardEnd = sintesisMatch ? sintesisMatch.index : scope.length;
+
+  const blocks = [];
+  for (let i = 0; i < matches.length; i++) {
+    const start = matches[i].start;
+    let next = i + 1 < matches.length ? matches[i + 1].start : hardEnd;
+    if (sintesisMatch && sintesisMatch.index > start && sintesisMatch.index < next) {
+      next = sintesisMatch.index;
+    }
+    blocks.push(scope.slice(start, next).replace(/\s+$/, ''));
+  }
+  return blocks;
+}
+
+// Extrae CSV entre un punto de inicio y otro de fin.
+// Si dentro de la ventana hay un bloque ```csv ... ```, devuelve el contenido del fence.
+// Si no, devuelve el texto plano de la ventana, recortando hasta la primera línea
+// que empiece con "#" (cualquier nivel de heading), por las dudas.
+function extractCsvBlock(text, fromIdx, toIdx) {
+  const window = text.slice(fromIdx, toIdx);
+
+  // Caso 1: bloque ```csv ... ```
+  const fenceRe = /```csv[ \t]*\r?\n([\s\S]*?)```/i;
+  const fenceMatch = fenceRe.exec(window);
+  if (fenceMatch) {
+    return fenceMatch[1].trimEnd();
+  }
+
+  // Caso 2: texto plano. Recortar al primer heading que aparezca dentro de la ventana.
+  const headingRe = /^[ \t]*#{1,6}[ \t]+\S/m;
+  const hMatch = headingRe.exec(window);
+  let plain = hMatch ? window.slice(0, hMatch.index) : window;
+
+  // Limpiar líneas vacías iniciales/finales y posibles fences sueltas
+  plain = plain.replace(/^\s*```[a-z]*\s*\n?/i, '').replace(/\n?```\s*$/, '').trim();
+
+  return plain || null;
+}
+
+async function markdownToDocx(md) {
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = window.docx;
+
+  const lines = md.split(/\r?\n/).map(l => l.replace(/\s+$/, ''));
+  const paragraphs = [];
+
+  // Índice de la primera línea no vacía: para decidir Heading1 vs Heading2 en texto plano
+  let firstNonEmptyIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() !== '') { firstNonEmptyIdx = i; break; }
+  }
+
+  // Whitelist de headers conocidos en respuestas de Gemini. Cuando una línea
+  // matchea uno de estos patrones, se trata como header aunque venga sin almohadillas.
+  const knownHeaderPatterns = [
+    /^Imagen\s+\d+$/i,
+    /^Ficha\s+técnica$/i,
+    /^Resumen\s+ejecutivo$/i,
+    /^Análisis\s+del\s+expediente$/i,
+    /^Citas\s+textuales\s+relevantes$/i,
+    /^Anexo:?\s*transcripciones\s+completas$/i,
+    /^Síntesis\s+del\s+caso$/i,
+  ];
+
+  // ¿La línea es un header en texto plano? Combina whitelist + heurística
+  // de "rodeada de líneas vacías o de contenido estructurado".
+  const looksLikePlainHeader = (idx) => {
+    const line = lines[idx];
+    const trimmed = line.trim();
+    if (!trimmed) return false;
+
+    // Excluir sintaxis markdown ya manejada
+    if (/^#{1,6}\s/.test(trimmed)) return false;
+    if (/^[-*>]\s/.test(trimmed)) return false;
+    if (/^---+$/.test(trimmed)) return false;
+    if (/^\d/.test(trimmed)) return false;
+    if (/^:/.test(trimmed)) return false;
+    if (/^\*\*[^*]+\*\*\s*$/.test(trimmed)) return false;
+
+    // Prev debe ser línea vacía o inicio de documento
+    const prevEmpty = idx === 0 || lines[idx - 1].trim() === '';
+    if (!prevEmpty) return false;
+
+    // Caso 1: la línea matchea un header conocido del template de Gemini
+    if (knownHeaderPatterns.some(re => re.test(trimmed))) return true;
+
+    // Caso 2: línea inicial del documento con formato "Caso X..." → H1
+    if (idx === firstNonEmptyIdx && /^Caso\b/i.test(trimmed)) return true;
+
+    // No hay fallback: párrafos sueltos quedan como párrafos para evitar falsos positivos.
+    return false;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (line.trim() === '') {
+      paragraphs.push(new Paragraph({ children: [new TextRun('')] }));
+      continue;
+    }
+
+    if (line.startsWith('### ')) {
+      paragraphs.push(makeHeading(line.slice(4), HeadingLevel.HEADING_3));
+      continue;
+    }
+    if (line.startsWith('## ')) {
+      paragraphs.push(makeHeading(line.slice(3), HeadingLevel.HEADING_2));
+      continue;
+    }
+    if (line.startsWith('# ')) {
+      paragraphs.push(makeHeading(line.slice(2), HeadingLevel.HEADING_1));
+      continue;
+    }
+
+    if (line.startsWith('> ')) {
+      const content = line.slice(2);
+      paragraphs.push(new Paragraph({
+        children: parseInline(content, { italics: true }),
+        indent: { left: 720 },
+      }));
+      continue;
+    }
+
+    if (/^\s*-\s+/.test(line)) {
+      const content = line.replace(/^\s*-\s+/, '');
+      paragraphs.push(new Paragraph({
+        children: parseInline(content),
+        bullet: { level: 0 },
+      }));
+      continue;
+    }
+
+    if (/^---+$/.test(line.trim())) {
+      paragraphs.push(new Paragraph({ children: [new TextRun('')] }));
+      continue;
+    }
+
+    // Detección de headers en texto plano (sin almohadillas)
+    if (looksLikePlainHeader(i)) {
+      const level = i === firstNonEmptyIdx ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2;
+      paragraphs.push(makeHeading(line.trim(), level));
+      continue;
+    }
+
+    paragraphs.push(new Paragraph({ children: parseInline(line) }));
+  }
+
+  const doc = new Document({
+    sections: [{ children: paragraphs }],
+  });
+
+  return await Packer.toBlob(doc);
+}
+
+function makeHeading(text, level) {
+  const { Paragraph } = window.docx;
+  return new Paragraph({
+    children: parseInline(text),
+    heading: level,
+  });
+}
+
+function parseInline(text, baseStyle = {}) {
+  const { TextRun } = window.docx;
+  const runs = [];
+  const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_)/g;
+  let last = 0;
+  let m;
+  while ((m = regex.exec(text)) !== null) {
+    if (m.index > last) {
+      runs.push(new TextRun({ text: text.slice(last, m.index), ...baseStyle }));
+    }
+    const tok = m[0];
+    if (tok.startsWith('**')) {
+      runs.push(new TextRun({ text: tok.slice(2, -2), bold: true, ...baseStyle }));
+    } else {
+      runs.push(new TextRun({ text: tok.slice(1, -1), italics: true, ...baseStyle }));
+    }
+    last = m.index + tok.length;
+  }
+  if (last < text.length) {
+    runs.push(new TextRun({ text: text.slice(last), ...baseStyle }));
+  }
+  if (runs.length === 0) {
+    runs.push(new TextRun({ text: '', ...baseStyle }));
+  }
+  return runs;
+}
+
+const section3 = $('section-3');
+const downloadsList = $('downloads-list');
+const resetBtn = $('reset-btn');
+
+function showSection3(filenames) {
+  const items = [
+    filenames.xlsx,
+    filenames.docx,
+  ];
+  downloadsList.innerHTML = items.map(name => `
+    <li class="flex items-center gap-3 bg-white border border-solid border-slate-200 rounded-lg shadow-sm px-4 py-3">
+      <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+      </svg>
+      <span class="text-slate-900 text-sm font-medium truncate">${escapeHtml(name)}</span>
+    </li>
+  `).join('');
+
+  $('downloads-empty').classList.add('hidden');
+  $('downloads-intro').classList.remove('hidden');
+
+  showStep(3);
+}
+
+resetBtn.addEventListener('click', () => {
+  state.files.forEach(f => URL.revokeObjectURL(f.url));
+  state.files = [];
+  state.zipBlob = null;
+  state.caseId = '';
+
+  geminiOutput.value = '';
+  saveToStorage(STORAGE_KEYS.respuesta, '');
+  saveToStorage(STORAGE_KEYS.idCaso, '');
+
+  applyDefaultCaseId();
+  renderFileList();
+  refreshGenerateBtn();
+
+  progress.classList.add('hidden');
+  progressBar.style.width = '0%';
+
+  // Resetear vista del paso 3
+  downloadsList.innerHTML = '';
+  $('downloads-empty').classList.remove('hidden');
+  $('downloads-intro').classList.add('hidden');
+
+  showStep(1);
+  setTimeout(() => caseIdInput.focus(), 400);
+});
+
+function buildPrompt(id) {
+  return `Sos un asistente experto en paleografía hispanoamericana del siglo XIX, especializado en expedientes judiciales de la provincia de Buenos Aires (~1850-1900). Conocés caligrafía cursiva de la época, abreviaturas notariales y jurídicas (Vª, Sn, Dn, fs., expt., ojª, etc.), vocabulario judicial decimonónico rioplatense y la estructura típica de expedientes (carátula, sumario, declaraciones, autos, sentencias, fojas).
+
+Voy a adjuntar las imágenes JPG de un expediente completo (caso ID: ${id}). Procesalas EN ESTE ORDEN, sin saltar etapas, y devolveme la salida EXACTAMENTE con la estructura que se indica abajo.
+
+REGLAS CRÍTICAS:
+- Fidelidad > fluidez. Mejor "[ilegible]" que inventar.
+- Conservá grafías de época (havía, qe, Vª).
+- No expandas abreviaturas en la transcripción literal.
+- Tachaduras: [tachado: xxx]. Ilegibles: [ilegible] o [ilegible: aprox. N palabras].
+- Si un campo no se determina con certeza: "s/d".
+- No moralices ni interpretes con anacronismos.
+
+ESTRUCTURA DE SALIDA (respetar headings y orden EXACTOS):
+
+# Caso ${id}
+
+## Imagen 1
+**Tipo de pieza:** [carátula | foja manuscrita | declaración | auto | sentencia | nota marginal | impreso | ilegible]
+**Foja/folio:** [nº si visible, sino s/d]
+**Transcripción literal:**
+> [texto exacto]
+
+**Notas paleográficas:** [solo si relevante]
+**Confianza:** [alta | media | baja]
+
+## Imagen 2
+... (idem para cada imagen, en orden de carga)
+
+## Síntesis del caso
+- **Carátula:**
+- **Juzgado / partido:**
+- **Año(s):**
+- **Partes:** [actor, demandado, testigos, funcionarios]
+- **Materia:** [civil | criminal | sucesorio | otro]
+- **Hechos:** [200-400 palabras, prosa académica]
+- **Resolución:** [si existe]
+- **Observaciones de interés historiográfico:**
+
+### CSV_CASOS
+
+\`\`\`csv
+Orden;Juzgado;año;Juzgado por;No_legajo;No_entrada;apellido y nombre;edad;estado civil;ocupacion;nacionalidad;antecedentes;lugar_reside;clasific_delito;descripción_delito;fecha-delito;lugar-delito;sumariante;nombre_juez;cantidad_testigos;resolucion;Hay sentencia?;castigo;tiempo_prision;Apelacion?;destino;OBSERVACIONES;¿Qué ES INTERESANTE DEL CASO?
+1;[valor];[valor];...;[valor]
+\`\`\`
+
+(Una sola fila de datos. Si hay múltiples acusados en el mismo caso, una fila por acusado, manteniendo Orden=1, 2, 3...)
+
+### CSV_TESTIGOS
+
+\`\`\`csv
+ORDEN;apellido y nombre;nombre-declar;edad_declar;ocupacion;nacionalidad;TEMA_declaracion;OBSERVACIONES;¿Qué ES INTERESANTE DEL CASO?
+1;[acusado];[testigo];...;[valor]
+\`\`\`
+
+(Una fila por cada testigo/declarante. "apellido y nombre" = el del acusado del caso. "nombre-declar" = el del testigo.)
+
+## DOCX
+
+# Caso ${id}: [Carátula]
+
+## Ficha técnica
+- **Juzgado:**
+- **Año:**
+- **Materia:**
+- **Partes:**
+
+## Resumen ejecutivo
+[Máx. 300 palabras, prosa fluida orientada a un investigador]
+
+## Análisis del expediente
+[Desarrollo en 3-5 párrafos: hechos, pruebas, argumentos, resolución, contexto historiográfico]
+
+## Citas textuales relevantes
+> [cita 1] (foja X)
+
+> [cita 2] (foja Y)
+
+## Anexo: transcripciones completas
+[Volcar las transcripciones literales de las imágenes, en orden, con encabezado por imagen]
+
+---
+
+EMPEZAR AHORA. Procesar las imágenes adjuntas en orden y devolver la salida completa según la estructura indicada.`;
+}
+
+// === Hidratación inicial desde localStorage ===
+function hydrateFromStorage() {
+  const storedId = readFromStorage(STORAGE_KEYS.idCaso);
+  const storedAnswer = readFromStorage(STORAGE_KEYS.respuesta);
+
+  if (storedId && storedId.trim()) {
+    caseIdInput.value = storedId;
+    state.caseId = storedId.trim();
+    syncCaseIdToStep2(storedId);
+  } else {
+    applyDefaultCaseId();
+  }
+
+  if (storedAnswer) {
+    geminiOutput.value = storedAnswer;
+  }
+
+  refreshPrepareBtn();
+  refreshGenerateBtn();
+}
+
+hydrateFromStorage();
+</script>
+
+</body>
+</html>
