@@ -254,11 +254,6 @@ function readFromStorage(key) {
   try { return localStorage.getItem(key); } catch (_) { return null; }
 }
 
-// Nombre del documento = nombre del archivo original, sin extensión.
-function baseName(filename) {
-  return String(filename).replace(/\.[^.]+$/, '').trim() || 'documento';
-}
-
 dropzone.addEventListener('click', () => fileInput.click());
 dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
 dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
@@ -283,7 +278,6 @@ function handleFiles(fileList) {
         file,
         url: URL.createObjectURL(file),
         name: file.name,
-        label: baseName(file.name),
       });
     } else {
       rejected.push(file.name);
@@ -312,7 +306,7 @@ function renderFileList() {
           ${String(i + 1).padStart(2, '0')}
         </div>
         <button data-i="${i}" aria-label="Eliminar documento ${i + 1}" class="remove-file w-5 h-5 flex items-center justify-center absolute top-1 right-1 bg-slate-900/80 hover:bg-red-600 rounded text-white text-xs cursor-pointer transition-colors">x</button>
-        <div class="bg-white text-slate-600 text-[10px] truncate px-2 py-1.5" title="${escapeHtml(f.name)}">${escapeHtml(f.label)}</div>
+        <div class="bg-white text-slate-600 text-[10px] truncate px-2 py-1.5" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
       </div>
     `).join('');
     fileListItems.querySelectorAll('.remove-file').forEach(btn => {
@@ -347,11 +341,9 @@ prepareBtn.addEventListener('click', async () => {
     for (let i = 0; i < total; i++) {
       progressText.textContent = `Procesando documento ${i + 1} de ${total}…`;
       const blob = await resizeImage(state.files[i].file, 1600, 0.8);
-      const idx = String(i + 1).padStart(2, '0');
-      // El nombre dentro del zip conserva el original: así el orden de carga
-      // en AI Studio se mapea a "Documento N" y el label queda trazable.
-      zip.file(`${idx}-${sanitizeFilename(state.files[i].label)}.jpg`, blob);
-      labels.push(state.files[i].label);
+      // El nombre dentro del zip es exactamente el del archivo original.
+      zip.file(state.files[i].name, blob);
+      labels.push(state.files[i].name);
       progressBar.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
       await new Promise(r => setTimeout(r, 0));
     }
@@ -387,10 +379,6 @@ function timestamp() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-}
-
-function sanitizeFilename(s) {
-  return String(s).replace(/[^\w\-. ]+/g, '_').slice(0, 60);
 }
 
 function resizeImage(file, maxSide, quality) {
@@ -592,14 +580,35 @@ function buildDocxMarkdown(docs) {
   let labels = [];
   try { labels = stored ? JSON.parse(stored) : []; } catch (_) { labels = []; }
 
+  // Mapear por el número que devolvió Gemini ("Documento 3" → labels[2]), NO por
+  // posición: si saltea o repite un documento, el orden se corre y cada
+  // transcripción quedaría bajo el nombre de archivo equivocado.
+  const usados = new Set();
   const partes = docs.map((doc, i) => {
-    // Preferimos el nombre del archivo original; si no lo tenemos, el título
-    // que haya devuelto Gemini, y como último recurso "Documento N".
-    const titulo = labels[i] || doc.titulo || `Documento ${i + 1}`;
+    const idx = Number.isInteger(doc.num) ? doc.num - 1 : i;
+    const nombre = labels[idx];
+    let titulo;
+    if (nombre && !usados.has(idx)) {
+      usados.add(idx);
+      titulo = nombre;
+    } else if (nombre) {
+      // Gemini repitió el mismo número: no pisamos, avisamos.
+      titulo = `${nombre} (repetido, revisar)`;
+    } else {
+      titulo = doc.titulo || `Documento ${doc.num || i + 1}`;
+    }
     return `## ${titulo}\n\n${doc.cuerpo}`;
   });
 
-  return `# Transcripciones\n\n${partes.join('\n\n')}\n`;
+  // Avisar de los archivos que Gemini nunca transcribió.
+  const faltantes = labels
+    .map((n, k) => (usados.has(k) ? null : n))
+    .filter(Boolean);
+  const aviso = faltantes.length
+    ? `\n\n## Sin transcribir\n\n${faltantes.map(n => `- ${n}`).join('\n')}\n`
+    : '';
+
+  return `# Transcripciones\n\n${partes.join('\n\n')}${aviso}\n`;
 }
 
 // Extrae cada bloque "Documento N" de la respuesta.
@@ -627,6 +636,7 @@ function extractDocumentos(text) {
     const to = i + 1 < matches.length ? matches[i + 1].start : text.length;
     const cuerpo = text.slice(from, to).replace(/^\s*\n/, '').replace(/\s+$/, '');
     docs.push({
+      num: matches[i].num,
       titulo: matches[i].resto || `Documento ${matches[i].num}`,
       cuerpo: cuerpo || '[sin contenido]',
     });
