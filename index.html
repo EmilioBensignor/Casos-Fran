@@ -3,11 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Procesador de casos judiciales</title>
+<title>Transcriptor de documentos</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -20,7 +19,6 @@
   .scrollbar-slim::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
   .scrollbar-slim::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
   .scrollbar-slim::-webkit-scrollbar-track { background: transparent; }
-  /* Focus visible más prolijo para accesibilidad */
   :focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
   button:focus-visible, input:focus-visible, textarea:focus-visible { outline: none; }
 </style>
@@ -31,8 +29,8 @@
 <nav class="sticky top-0 z-30 w-full bg-white/80 border-b border-solid border-slate-200 backdrop-blur-md">
   <div class="w-full max-w-4xl mx-auto flex items-center gap-1 sm:gap-2 px-5 md:px-8 py-3">
     <button data-step="1" class="step-tab flex-1 sm:flex-none rounded-lg text-sm font-medium transition-colors cursor-pointer px-3 sm:px-4 py-2">
-      <span class="hidden sm:inline">1. Preparar caso</span>
-      <span class="sm:hidden">1. Preparar</span>
+      <span class="hidden sm:inline">1. Subir documentos</span>
+      <span class="sm:hidden">1. Subir</span>
     </button>
     <button data-step="2" class="step-tab flex-1 sm:flex-none rounded-lg text-sm font-medium transition-colors cursor-pointer px-3 sm:px-4 py-2">
       <span class="hidden sm:inline">2. Procesar respuesta</span>
@@ -48,26 +46,15 @@
 <div class="w-full max-w-4xl mx-auto px-5 md:px-8 py-8 md:py-12">
 
   <header class="mb-10 md:mb-12">
-    <h1 class="text-2xl md:text-3xl text-slate-900 font-semibold tracking-tight">Procesador de casos judiciales</h1>
-    <p class="text-slate-600 text-sm md:text-base mt-2">Subí, transcribí y exportá expedientes en 3 pasos.</p>
+    <h1 class="text-2xl md:text-3xl text-slate-900 font-semibold tracking-tight">Transcriptor de documentos</h1>
+    <p class="text-slate-600 text-sm md:text-base mt-2">Subí documentos manuscritos, transcribilos y exportalos en un DOCX.</p>
   </header>
 
   <section id="section-1" class="step-view flex gap-5 md:gap-8">
     <div class="step-num shrink-0 text-5xl md:text-6xl text-violet-600 font-bold leading-none">1</div>
     <div class="flex-1 min-w-0">
-      <h2 class="text-xl md:text-2xl text-slate-900 font-semibold mb-1">Subí las imágenes del caso</h2>
-      <p class="text-slate-600 text-sm mb-6">Ingresá el ID y arrastrá los JPG/PNG del expediente.</p>
-
-      <div class="mb-5">
-        <label for="case-id" class="block text-xs uppercase tracking-wider text-slate-500 font-medium mb-2">ID del caso</label>
-        <input
-          id="case-id"
-          type="text"
-          placeholder="ej: legajo-4521 o 1887-03"
-          class="w-full bg-white border border-solid border-slate-300 hover:border-slate-400 focus:border-violet-500 rounded-lg text-slate-900 placeholder:text-slate-400 transition-colors outline-none focus:ring-4 focus:ring-violet-500/15 px-4 py-3"
-        />
-        <p class="text-xs text-slate-500 mt-2">Cualquier nombre único que te sirva para identificar este caso. Se usará para nombrar los archivos finales.</p>
-      </div>
+      <h2 class="text-xl md:text-2xl text-slate-900 font-semibold mb-1">Subí los documentos</h2>
+      <p class="text-slate-600 text-sm mb-6">Cada archivo se transcribe por separado. No hace falta que sean del mismo tema.</p>
 
       <div
         id="dropzone"
@@ -76,15 +63,15 @@
         <svg class="w-10 h-10 text-slate-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.9 5 5 0 019.9-1.6 5.5 5.5 0 011.98 10.5M12 12v9m0-9l-3 3m3-3l3 3"/>
         </svg>
-        <p class="text-slate-700 text-sm font-medium">Arrastrá las imágenes acá o hacé click</p>
-        <p class="text-slate-500 text-xs mt-1">JPG o PNG · podés cargar varias a la vez</p>
+        <p class="text-slate-700 text-sm font-medium">Arrastrá los documentos acá o hacé click</p>
+        <p class="text-slate-500 text-xs mt-1">JPG o PNG · podés cargar varios a la vez</p>
         <input id="file-input" type="file" accept="image/jpeg,image/png" multiple class="hidden" />
       </div>
 
       <div id="file-list" class="hidden mb-5">
         <div class="flex items-center justify-between mb-3">
           <span class="text-xs uppercase tracking-wider text-slate-500 font-medium">
-            Archivos cargados (<span id="file-count">0</span>)
+            Documentos cargados (<span id="file-count">0</span>)
           </span>
           <button id="clear-files" class="text-xs text-slate-500 hover:text-violet-600 font-medium transition-colors cursor-pointer">Vaciar lista</button>
         </div>
@@ -114,20 +101,9 @@
       <h2 class="text-xl md:text-2xl text-slate-900 font-semibold mb-1">Pegá el resultado de Gemini</h2>
       <p class="text-slate-600 text-sm leading-relaxed mb-5">
         En la pestaña de AI Studio: elegí <span class="text-slate-900 font-medium">Gemini 2.5 Pro</span>,
-        pegá el prompt, arrastrá las imágenes del zip, apretá <span class="text-slate-900 font-medium">Run</span>.
+        pegá el prompt, arrastrá los documentos del zip, apretá <span class="text-slate-900 font-medium">Run</span>.
         Cuando termine, copiá toda la respuesta y pegala acá abajo.
       </p>
-
-      <div class="mb-5">
-        <label for="case-id-2" class="block text-xs uppercase tracking-wider text-slate-500 font-medium mb-2">ID del caso</label>
-        <input
-          id="case-id-2"
-          type="text"
-          placeholder="ej: legajo-4521 o 1887-03"
-          class="w-full bg-white border border-solid border-slate-300 hover:border-slate-400 focus:border-violet-500 rounded-lg text-slate-900 placeholder:text-slate-400 transition-colors outline-none focus:ring-4 focus:ring-violet-500/15 px-4 py-3"
-        />
-        <p class="text-xs text-slate-500 mt-2">Se usará para nombrar los archivos finales.</p>
-      </div>
 
       <div class="flex items-center justify-between mb-2">
         <label for="gemini-output" class="block text-xs uppercase tracking-wider text-slate-500 font-medium">Respuesta de Gemini</label>
@@ -146,7 +122,7 @@
         disabled
         class="w-full flex items-center justify-center gap-2 bg-violet-600 enabled:hover:bg-violet-700 disabled:bg-slate-200 disabled:text-slate-400 rounded-lg shadow-sm enabled:hover:shadow text-white font-semibold transition-all disabled:cursor-not-allowed cursor-pointer px-6 py-3"
       >
-        Generar archivos finales
+        Generar DOCX
       </button>
     </div>
   </section>
@@ -155,8 +131,8 @@
     <div class="step-num shrink-0 text-5xl md:text-6xl text-violet-600 font-bold leading-none">3</div>
     <div class="flex-1 min-w-0">
       <h2 class="text-xl md:text-2xl text-slate-900 font-semibold mb-1">Listo</h2>
-      <p id="downloads-empty" class="text-slate-600 text-sm mb-6">Todavía no procesaste un caso. Andá al paso 2 y generá los archivos.</p>
-      <p id="downloads-intro" class="hidden text-slate-600 text-sm mb-6">Se descargaron los siguientes archivos:</p>
+      <p id="downloads-empty" class="text-slate-600 text-sm mb-6">Todavía no generaste nada. Andá al paso 2 y generá el DOCX.</p>
+      <p id="downloads-intro" class="hidden text-slate-600 text-sm mb-6">Se descargó el siguiente archivo:</p>
 
       <ul id="downloads-list" class="flex flex-col gap-2 mb-6"></ul>
 
@@ -164,7 +140,7 @@
         id="reset-btn"
         class="w-full sm:w-auto bg-white hover:bg-slate-50 border border-solid border-slate-300 hover:border-slate-400 rounded-lg shadow-sm text-slate-900 font-semibold transition-colors cursor-pointer px-6 py-3"
       >
-        Procesar otro caso
+        Transcribir otra tanda
       </button>
     </div>
   </section>
@@ -210,12 +186,11 @@
 const state = {
   files: [],
   zipBlob: null,
-  caseId: '',
 };
 
 const STORAGE_KEYS = {
-  idCaso: 'casos-judiciales:idCaso',
-  respuesta: 'casos-judiciales:respuesta',
+  respuesta: 'transcriptor:respuesta',
+  nombres: 'transcriptor:nombres',
 };
 
 const $ = (id) => document.getElementById(id);
@@ -255,11 +230,9 @@ stepTabs.forEach(tab => {
   tab.addEventListener('click', () => showStep(tab.dataset.step));
 });
 
-// Vista inicial
 showStep(1);
 
 // === Sección 1 ===
-const caseIdInput = $('case-id');
 const dropzone = $('dropzone');
 const fileInput = $('file-input');
 const fileListWrap = $('file-list');
@@ -271,21 +244,6 @@ const progress = $('progress');
 const progressBar = $('progress-bar');
 const progressText = $('progress-text');
 
-function defaultCaseId() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `caso-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-}
-
-function applyDefaultCaseId() {
-  const id = defaultCaseId();
-  caseIdInput.value = id;
-  state.caseId = id;
-  saveToStorage(STORAGE_KEYS.idCaso, id);
-  syncCaseIdToStep2(id);
-  refreshPrepareBtn();
-}
-
 function saveToStorage(key, value) {
   try {
     if (value == null || value === '') localStorage.removeItem(key);
@@ -296,12 +254,10 @@ function readFromStorage(key) {
   try { return localStorage.getItem(key); } catch (_) { return null; }
 }
 
-caseIdInput.addEventListener('input', () => {
-  state.caseId = caseIdInput.value.trim();
-  saveToStorage(STORAGE_KEYS.idCaso, state.caseId);
-  syncCaseIdToStep2(state.caseId);
-  refreshPrepareBtn();
-});
+// Nombre del documento = nombre del archivo original, sin extensión.
+function baseName(filename) {
+  return String(filename).replace(/\.[^.]+$/, '').trim() || 'documento';
+}
 
 dropzone.addEventListener('click', () => fileInput.click());
 dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
@@ -327,6 +283,7 @@ function handleFiles(fileList) {
         file,
         url: URL.createObjectURL(file),
         name: file.name,
+        label: baseName(file.name),
       });
     } else {
       rejected.push(file.name);
@@ -354,8 +311,8 @@ function renderFileList() {
         <div class="absolute top-1 left-1 bg-slate-900/80 rounded text-white text-[10px] font-semibold px-1.5 py-0.5">
           ${String(i + 1).padStart(2, '0')}
         </div>
-        <button data-i="${i}" aria-label="Eliminar imagen ${i + 1}" class="remove-file w-5 h-5 flex items-center justify-center absolute top-1 right-1 bg-slate-900/80 hover:bg-red-600 rounded text-white text-xs cursor-pointer transition-colors">x</button>
-        <div class="bg-white text-slate-600 text-[10px] truncate px-2 py-1.5">${escapeHtml(f.name)}</div>
+        <button data-i="${i}" aria-label="Eliminar documento ${i + 1}" class="remove-file w-5 h-5 flex items-center justify-center absolute top-1 right-1 bg-slate-900/80 hover:bg-red-600 rounded text-white text-xs cursor-pointer transition-colors">x</button>
+        <div class="bg-white text-slate-600 text-[10px] truncate px-2 py-1.5" title="${escapeHtml(f.name)}">${escapeHtml(f.label)}</div>
       </div>
     `).join('');
     fileListItems.querySelectorAll('.remove-file').forEach(btn => {
@@ -371,7 +328,7 @@ function renderFileList() {
 }
 
 function refreshPrepareBtn() {
-  prepareBtn.disabled = !(state.caseId && state.files.length > 0);
+  prepareBtn.disabled = state.files.length === 0;
 }
 
 function escapeHtml(s) {
@@ -386,11 +343,15 @@ prepareBtn.addEventListener('click', async () => {
   try {
     const zip = new JSZip();
     const total = state.files.length;
+    const labels = [];
     for (let i = 0; i < total; i++) {
-      progressText.textContent = `Procesando imagen ${i + 1} de ${total}…`;
+      progressText.textContent = `Procesando documento ${i + 1} de ${total}…`;
       const blob = await resizeImage(state.files[i].file, 1600, 0.8);
       const idx = String(i + 1).padStart(2, '0');
-      zip.file(`${idx}.jpg`, blob);
+      // El nombre dentro del zip conserva el original: así el orden de carga
+      // en AI Studio se mapea a "Documento N" y el label queda trazable.
+      zip.file(`${idx}-${sanitizeFilename(state.files[i].label)}.jpg`, blob);
+      labels.push(state.files[i].label);
       progressBar.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
       await new Promise(r => setTimeout(r, 0));
     }
@@ -399,9 +360,12 @@ prepareBtn.addEventListener('click', async () => {
     const zipBlob = await zip.generateAsync({ type: 'blob' });
     state.zipBlob = zipBlob;
 
-    triggerDownload(zipBlob, `${state.caseId}-imagenes.zip`);
+    // Guardar los nombres para titular cada sección del DOCX en el paso 2.
+    saveToStorage(STORAGE_KEYS.nombres, JSON.stringify(labels));
 
-    const prompt = buildPrompt(state.caseId);
+    triggerDownload(zipBlob, `documentos-${timestamp()}.zip`);
+
+    const prompt = buildPrompt(labels);
     await copyToClipboard(prompt);
 
     window.open('https://aistudio.google.com/', '_blank');
@@ -418,6 +382,16 @@ prepareBtn.addEventListener('click', async () => {
     prepareBtn.disabled = false;
   }
 });
+
+function timestamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+}
+
+function sanitizeFilename(s) {
+  return String(s).replace(/[^\w\-. ]+/g, '_').slice(0, 60);
+}
 
 function resizeImage(file, maxSide, quality) {
   return new Promise((resolve, reject) => {
@@ -532,41 +506,18 @@ errorModalCopy.addEventListener('click', async () => {
 });
 
 // === Sección 2 ===
-const caseIdInput2 = $('case-id-2');
 const geminiOutput = $('gemini-output');
 const generateBtn = $('generate-btn');
 const clearOutputBtn = $('clear-output-btn');
 
 let outputSaveTimer = null;
 
-function syncCaseIdToStep2(id) {
-  // Se llama desde la sección 1 cuando cambia el ID. No sobrescribe si el usuario
-  // ya editó el del paso 2 a algo distinto manualmente y no está vacío.
-  if (!caseIdInput2) return;
-  caseIdInput2.value = id;
-  refreshGenerateBtn();
-}
-
 function refreshGenerateBtn() {
-  const hasId = caseIdInput2.value.trim().length > 0;
-  const hasText = geminiOutput.value.trim().length > 0;
-  generateBtn.disabled = !(hasId && hasText);
+  generateBtn.disabled = geminiOutput.value.trim().length === 0;
 }
-
-caseIdInput2.addEventListener('input', () => {
-  saveToStorage(STORAGE_KEYS.idCaso, caseIdInput2.value.trim());
-  // Mantener sincronizado el del paso 1 también
-  if (caseIdInput.value !== caseIdInput2.value) {
-    caseIdInput.value = caseIdInput2.value;
-    state.caseId = caseIdInput2.value.trim();
-    refreshPrepareBtn();
-  }
-  refreshGenerateBtn();
-});
 
 geminiOutput.addEventListener('input', () => {
   refreshGenerateBtn();
-  // Debounce 500ms al guardar en storage
   clearTimeout(outputSaveTimer);
   outputSaveTimer = setTimeout(() => {
     saveToStorage(STORAGE_KEYS.respuesta, geminiOutput.value);
@@ -586,13 +537,10 @@ generateBtn.addEventListener('click', async () => {
   generateBtn.disabled = true;
   const originalText = generateBtn.textContent;
   generateBtn.textContent = 'Generando…';
-  const caseId = caseIdInput2.value.trim();
   const text = geminiOutput.value;
   try {
-    await generateAllFiles(text, caseId);
-    // Éxito: limpiar storage e inputs
+    await generateDocx(text);
     saveToStorage(STORAGE_KEYS.respuesta, '');
-    saveToStorage(STORAGE_KEYS.idCaso, '');
     geminiOutput.value = '';
   } catch (err) {
     console.error(err);
@@ -607,13 +555,7 @@ generateBtn.addEventListener('click', async () => {
   }
 });
 
-async function generateAllFiles(text, caseId) {
-  if (!caseId) {
-    const e = new Error('Falta el ID del caso.');
-    throw e;
-  }
-
-  // Lanza un error de parseo estructurado: el modal de error lo muestra con preview
+async function generateDocx(text) {
   const fail = (msg) => {
     const e = new Error(msg);
     e.isParseError = true;
@@ -621,232 +563,75 @@ async function generateAllFiles(text, caseId) {
     throw e;
   };
 
-  // Regex tolerantes (0-6 #, espacios opcionales, fin de línea)
-  const reCasos    = /^\s*#{0,6}\s*CSV_CASOS\s*$/m;
-  const reTestigos = /^\s*#{0,6}\s*CSV_TESTIGOS\s*$/m;
-  const reDocx     = /^\s*#{0,6}\s*DOCX\s*$/m;
+  if (!text.trim()) fail('La respuesta está vacía.');
 
-  const formatHint = ' Esto puede pasar si Gemini no respetó el formato pedido.';
+  const docs = extractDocumentos(text);
+  console.log('Documentos detectados:', docs.length);
 
-  // Buscar headers
-  const mCasos = reCasos.exec(text);
-  if (!mCasos) fail('Falta la sección CSV_CASOS.' + formatHint);
-
-  const mTestigos = reTestigos.exec(text);
-  if (!mTestigos) fail('Falta la sección CSV_TESTIGOS.' + formatHint);
-
-  const mDocx = reDocx.exec(text);
-  if (!mDocx) fail('Falta la sección DOCX.' + formatHint);
-
-  // Inicio del contenido tras cada header
-  const afterCasos    = mCasos.index + mCasos[0].length;
-  const afterTestigos = mTestigos.index + mTestigos[0].length;
-
-  // Bloque de CSV_CASOS: termina al empezar CSV_TESTIGOS
-  const casosCsv = extractCsvBlock(text, afterCasos, mTestigos.index);
-  if (!casosCsv) fail('No se pudo extraer el contenido de CSV_CASOS.' + formatHint);
-
-  // Bloque de CSV_TESTIGOS: termina al empezar DOCX
-  const testigosCsv = extractCsvBlock(text, afterTestigos, mDocx.index);
-  if (!testigosCsv) fail('No se pudo extraer el contenido de CSV_TESTIGOS.' + formatHint);
-
-  // DOCX: desde el final del header hasta el fin del texto
-  const docxMdRaw = text.slice(mDocx.index + mDocx[0].length).replace(/^\s*\n/, '');
-  if (!docxMdRaw.trim()) fail('La sección DOCX está vacía.' + formatHint);
-
-  // === Extraer transcripciones por imagen y reconstruir el anexo del DOCX ===
-  // Ventana de búsqueda: desde el inicio hasta CSV_CASOS (donde están "Imagen N" y "Síntesis del caso").
-  const scope = text.slice(0, mCasos.index);
-  const transcripciones = extractTranscripciones(scope);
-
-  // Detectar si el bloque DOCX original tiene el header de anexo
-  const reAnexo = /^\s*#{0,6}\s*Anexo:?\s*transcripciones\s+completas\s*$/im;
-  const mAnexo = reAnexo.exec(docxMdRaw);
-
-  console.log('Transcripciones detectadas:', transcripciones.length);
-  console.log('CSV_CASOS encontrado:', !!casosCsv);
-  console.log('CSV_TESTIGOS encontrado:', !!testigosCsv);
-  console.log('DOCX encontrado:', !!docxMdRaw);
-  console.log('Anexo placeholder en DOCX:', /Anexo/.test(docxMdRaw));
-
-  // Si después del paso de extracción quedan menos de 2 transcripciones,
-  // mostrar el modal de error con preview en lugar de alert genérico.
-  if (transcripciones.length < 2) {
+  if (docs.length === 0) {
     fail(
-      `Solo se detectaron ${transcripciones.length} transcripciones por imagen (se esperaban 2 o más). ` +
-      'Revisá si la respuesta de Gemini incluye headers tipo "Imagen 1", "Imagen 2", etc.'
+      'No se detectó ningún documento en la respuesta. ' +
+      'Revisá si incluye headers tipo "Documento 1", "Documento 2", etc. ' +
+      'Esto puede pasar si Gemini no respetó el formato pedido.'
     );
   }
 
-  let docxMd;
-  const anexoBody = transcripciones.join('\n\n');
-  if (mAnexo) {
-    // Cortar hasta el final del header del anexo (inclusive) y reemplazar el resto
-    const headerEnd = mAnexo.index + mAnexo[0].length;
-    const before = docxMdRaw.slice(0, headerEnd);
-    docxMd = `${before}\n\n${anexoBody}\n`;
-  } else {
-    // Agregar el header al final
-    docxMd = `${docxMdRaw.replace(/\s+$/, '')}\n\n## Anexo: transcripciones completas\n\n${anexoBody}\n`;
-  }
+  const md = buildDocxMarkdown(docs);
+  console.log('Longitud del markdown final (chars):', md.length);
 
-  console.log('Longitud final del bloque DOCX (chars):', docxMd.length);
+  const blob = await markdownToDocx(md);
+  const filename = `transcripciones-${timestamp()}.docx`;
+  triggerDownload(blob, filename);
 
-  const docxBlob = await markdownToDocx(docxMd);
-  const xlsxBlob = buildXlsx(casosCsv, testigosCsv);
-
-  const filenames = {
-    xlsx: `${caseId}-datos.xlsx`,
-    docx: `${caseId}-resumen.docx`,
-  };
-
-  triggerDownload(xlsxBlob, filenames.xlsx);
-  await sleep(150);
-  triggerDownload(docxBlob, filenames.docx);
-
-  showSection3(filenames);
+  showSection3(filename, docs.length);
 }
 
-// === CSV → XLSX ===
-// Toma los dos CSV (con separador ;) y arma un workbook con dos hojas.
-function buildXlsx(casosCsv, testigosCsv) {
-  const wb = XLSX.utils.book_new();
+// Arma el markdown del DOCX: un H1 de portada y un H2 por documento.
+function buildDocxMarkdown(docs) {
+  const stored = readFromStorage(STORAGE_KEYS.nombres);
+  let labels = [];
+  try { labels = stored ? JSON.parse(stored) : []; } catch (_) { labels = []; }
 
-  const wsCasos = XLSX.utils.aoa_to_sheet(parseCsv(casosCsv));
-  autoFitColumns(wsCasos);
-  XLSX.utils.book_append_sheet(wb, wsCasos, 'casos');
-
-  const wsTestigos = XLSX.utils.aoa_to_sheet(parseCsv(testigosCsv));
-  autoFitColumns(wsTestigos);
-  XLSX.utils.book_append_sheet(wb, wsTestigos, 'testigos');
-
-  const arrayBuffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-  return new Blob([arrayBuffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  const partes = docs.map((doc, i) => {
+    // Preferimos el nombre del archivo original; si no lo tenemos, el título
+    // que haya devuelto Gemini, y como último recurso "Documento N".
+    const titulo = labels[i] || doc.titulo || `Documento ${i + 1}`;
+    return `## ${titulo}\n\n${doc.cuerpo}`;
   });
+
+  return `# Transcripciones\n\n${partes.join('\n\n')}\n`;
 }
 
-// Parser de CSV con separador ; — soporta valores entre comillas dobles
-// con escapes "" para comillas internas. Devuelve array de arrays (AOA).
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let inQuotes = false;
+// Extrae cada bloque "Documento N" de la respuesta.
+// Devuelve [{ titulo, cuerpo }] en orden de aparición.
+function extractDocumentos(text) {
+  // Tolera "## Documento 1", "Documento 1", "### Documento 1: carátula", etc.
+  const reDoc = /^[ \t]*#{0,6}[ \t]*Documento[ \t]+(\d+)[ \t]*:?[ \t]*(.*)$/gim;
 
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') { cell += '"'; i++; }
-        else { inQuotes = false; }
-      } else {
-        cell += ch;
-      }
-    } else {
-      if (ch === '"') {
-        inQuotes = true;
-      } else if (ch === ';') {
-        row.push(cell);
-        cell = '';
-      } else if (ch === '\n') {
-        row.push(cell);
-        rows.push(row);
-        row = [];
-        cell = '';
-      } else if (ch === '\r') {
-        // ignorar, esperamos \n
-      } else {
-        cell += ch;
-      }
-    }
-  }
-  // último valor / fila
-  if (cell.length > 0 || row.length > 0) {
-    row.push(cell);
-    rows.push(row);
-  }
-  // descartar filas totalmente vacías al final
-  while (rows.length && rows[rows.length - 1].every(c => c === '')) rows.pop();
-  return rows;
-}
-
-// Calcula ancho aproximado por columna basado en el contenido.
-function autoFitColumns(ws) {
-  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
-  const cols = [];
-  for (let C = range.s.c; C <= range.e.c; C++) {
-    let maxLen = 10;
-    for (let R = range.s.r; R <= range.e.r; R++) {
-      const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })];
-      if (cell && cell.v != null) {
-        const len = String(cell.v).length;
-        if (len > maxLen) maxLen = len;
-      }
-    }
-    cols.push({ wch: Math.min(maxLen + 2, 60) });
-  }
-  ws['!cols'] = cols;
-}
-
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-// Extrae cada bloque "Imagen N" como string completo (incluye el header).
-// Acepta el header con cualquier cantidad de # o sin almohadillas (texto plano).
-// El delimitador de fin de cada bloque es el siguiente match del MISMO patrón
-// o el header "Síntesis del caso", lo que venga primero.
-function extractTranscripciones(scope) {
-  // /^\s*Imagen\s+(\d+)\s*$/gm — anchor estricto a línea completa, ignora # opcional.
-  // Aceptamos `#{0,6}` opcional al inicio para tolerar "## Imagen 1" también.
-  const reImagen = /^\s*#{0,6}\s*Imagen\s+(\d+)\s*$/gm;
-  const reSintesis = /^\s*#{0,6}\s*Síntesis del caso\s*$/im;
-
-  reImagen.lastIndex = 0;
+  reDoc.lastIndex = 0;
   const matches = [];
   let m;
-  while ((m = reImagen.exec(scope)) !== null) {
-    matches.push({ start: m.index, num: parseInt(m[1], 10) });
+  while ((m = reDoc.exec(text)) !== null) {
+    matches.push({
+      start: m.index,
+      end: m.index + m[0].length,
+      num: parseInt(m[1], 10),
+      resto: (m[2] || '').trim(),
+    });
   }
   if (matches.length === 0) return [];
 
-  const sintesisMatch = reSintesis.exec(scope);
-  const hardEnd = sintesisMatch ? sintesisMatch.index : scope.length;
-
-  const blocks = [];
+  const docs = [];
   for (let i = 0; i < matches.length; i++) {
-    const start = matches[i].start;
-    let next = i + 1 < matches.length ? matches[i + 1].start : hardEnd;
-    if (sintesisMatch && sintesisMatch.index > start && sintesisMatch.index < next) {
-      next = sintesisMatch.index;
-    }
-    blocks.push(scope.slice(start, next).replace(/\s+$/, ''));
+    const from = matches[i].end;
+    const to = i + 1 < matches.length ? matches[i + 1].start : text.length;
+    const cuerpo = text.slice(from, to).replace(/^\s*\n/, '').replace(/\s+$/, '');
+    docs.push({
+      titulo: matches[i].resto || `Documento ${matches[i].num}`,
+      cuerpo: cuerpo || '[sin contenido]',
+    });
   }
-  return blocks;
-}
-
-// Extrae CSV entre un punto de inicio y otro de fin.
-// Si dentro de la ventana hay un bloque ```csv ... ```, devuelve el contenido del fence.
-// Si no, devuelve el texto plano de la ventana, recortando hasta la primera línea
-// que empiece con "#" (cualquier nivel de heading), por las dudas.
-function extractCsvBlock(text, fromIdx, toIdx) {
-  const window = text.slice(fromIdx, toIdx);
-
-  // Caso 1: bloque ```csv ... ```
-  const fenceRe = /```csv[ \t]*\r?\n([\s\S]*?)```/i;
-  const fenceMatch = fenceRe.exec(window);
-  if (fenceMatch) {
-    return fenceMatch[1].trimEnd();
-  }
-
-  // Caso 2: texto plano. Recortar al primer heading que aparezca dentro de la ventana.
-  const headingRe = /^[ \t]*#{1,6}[ \t]+\S/m;
-  const hMatch = headingRe.exec(window);
-  let plain = hMatch ? window.slice(0, hMatch.index) : window;
-
-  // Limpiar líneas vacías iniciales/finales y posibles fences sueltas
-  plain = plain.replace(/^\s*```[a-z]*\s*\n?/i, '').replace(/\n?```\s*$/, '').trim();
-
-  return plain || null;
+  return docs;
 }
 
 async function markdownToDocx(md) {
@@ -854,53 +639,6 @@ async function markdownToDocx(md) {
 
   const lines = md.split(/\r?\n/).map(l => l.replace(/\s+$/, ''));
   const paragraphs = [];
-
-  // Índice de la primera línea no vacía: para decidir Heading1 vs Heading2 en texto plano
-  let firstNonEmptyIdx = -1;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].trim() !== '') { firstNonEmptyIdx = i; break; }
-  }
-
-  // Whitelist de headers conocidos en respuestas de Gemini. Cuando una línea
-  // matchea uno de estos patrones, se trata como header aunque venga sin almohadillas.
-  const knownHeaderPatterns = [
-    /^Imagen\s+\d+$/i,
-    /^Ficha\s+técnica$/i,
-    /^Resumen\s+ejecutivo$/i,
-    /^Análisis\s+del\s+expediente$/i,
-    /^Citas\s+textuales\s+relevantes$/i,
-    /^Anexo:?\s*transcripciones\s+completas$/i,
-    /^Síntesis\s+del\s+caso$/i,
-  ];
-
-  // ¿La línea es un header en texto plano? Combina whitelist + heurística
-  // de "rodeada de líneas vacías o de contenido estructurado".
-  const looksLikePlainHeader = (idx) => {
-    const line = lines[idx];
-    const trimmed = line.trim();
-    if (!trimmed) return false;
-
-    // Excluir sintaxis markdown ya manejada
-    if (/^#{1,6}\s/.test(trimmed)) return false;
-    if (/^[-*>]\s/.test(trimmed)) return false;
-    if (/^---+$/.test(trimmed)) return false;
-    if (/^\d/.test(trimmed)) return false;
-    if (/^:/.test(trimmed)) return false;
-    if (/^\*\*[^*]+\*\*\s*$/.test(trimmed)) return false;
-
-    // Prev debe ser línea vacía o inicio de documento
-    const prevEmpty = idx === 0 || lines[idx - 1].trim() === '';
-    if (!prevEmpty) return false;
-
-    // Caso 1: la línea matchea un header conocido del template de Gemini
-    if (knownHeaderPatterns.some(re => re.test(trimmed))) return true;
-
-    // Caso 2: línea inicial del documento con formato "Caso X..." → H1
-    if (idx === firstNonEmptyIdx && /^Caso\b/i.test(trimmed)) return true;
-
-    // No hay fallback: párrafos sueltos quedan como párrafos para evitar falsos positivos.
-    return false;
-  };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -943,13 +681,6 @@ async function markdownToDocx(md) {
 
     if (/^---+$/.test(line.trim())) {
       paragraphs.push(new Paragraph({ children: [new TextRun('')] }));
-      continue;
-    }
-
-    // Detección de headers en texto plano (sin almohadillas)
-    if (looksLikePlainHeader(i)) {
-      const level = i === firstNonEmptyIdx ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2;
-      paragraphs.push(makeHeading(line.trim(), level));
       continue;
     }
 
@@ -998,23 +729,21 @@ function parseInline(text, baseStyle = {}) {
   return runs;
 }
 
-const section3 = $('section-3');
 const downloadsList = $('downloads-list');
 const resetBtn = $('reset-btn');
 
-function showSection3(filenames) {
-  const items = [
-    filenames.xlsx,
-    filenames.docx,
-  ];
-  downloadsList.innerHTML = items.map(name => `
+function showSection3(filename, cantidad) {
+  $('downloads-intro').textContent =
+    `Se descargó el siguiente archivo (${cantidad} ${cantidad === 1 ? 'documento' : 'documentos'}):`;
+
+  downloadsList.innerHTML = `
     <li class="flex items-center gap-3 bg-white border border-solid border-slate-200 rounded-lg shadow-sm px-4 py-3">
       <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
       </svg>
-      <span class="text-slate-900 text-sm font-medium truncate">${escapeHtml(name)}</span>
+      <span class="text-slate-900 text-sm font-medium truncate">${escapeHtml(filename)}</span>
     </li>
-  `).join('');
+  `;
 
   $('downloads-empty').classList.add('hidden');
   $('downloads-intro').classList.remove('hidden');
@@ -1026,131 +755,70 @@ resetBtn.addEventListener('click', () => {
   state.files.forEach(f => URL.revokeObjectURL(f.url));
   state.files = [];
   state.zipBlob = null;
-  state.caseId = '';
 
   geminiOutput.value = '';
   saveToStorage(STORAGE_KEYS.respuesta, '');
-  saveToStorage(STORAGE_KEYS.idCaso, '');
+  saveToStorage(STORAGE_KEYS.nombres, '');
 
-  applyDefaultCaseId();
   renderFileList();
   refreshGenerateBtn();
 
   progress.classList.add('hidden');
   progressBar.style.width = '0%';
 
-  // Resetear vista del paso 3
   downloadsList.innerHTML = '';
   $('downloads-empty').classList.remove('hidden');
   $('downloads-intro').classList.add('hidden');
 
   showStep(1);
-  setTimeout(() => caseIdInput.focus(), 400);
 });
 
-function buildPrompt(id) {
-  return `Sos un asistente experto en paleografía hispanoamericana del siglo XIX, especializado en expedientes judiciales de la provincia de Buenos Aires (~1850-1900). Conocés caligrafía cursiva de la época, abreviaturas notariales y jurídicas (Vª, Sn, Dn, fs., expt., ojª, etc.), vocabulario judicial decimonónico rioplatense y la estructura típica de expedientes (carátula, sumario, declaraciones, autos, sentencias, fojas).
+function buildPrompt(labels) {
+  const total = labels.length;
+  const listado = labels.map((l, i) => `${i + 1}. ${l}`).join('\n');
 
-Voy a adjuntar las imágenes JPG de un expediente completo (caso ID: ${id}). Procesalas EN ESTE ORDEN, sin saltar etapas, y devolveme la salida EXACTAMENTE con la estructura que se indica abajo.
+  return `Sos un asistente experto en paleografía hispanoamericana del siglo XIX, especializado en documentos manuscritos de la provincia de Buenos Aires (~1850-1900). Conocés caligrafía cursiva de la época, abreviaturas notariales y jurídicas (Vª, Sn, Dn, fs., expt., ojª, etc.) y vocabulario decimonónico rioplatense.
+
+Voy a adjuntar ${total} ${total === 1 ? 'imagen' : 'imágenes'}. IMPORTANTE: cada imagen es un documento INDEPENDIENTE y NO necesariamente tienen relación entre sí. No busques continuidad, no asumas que pertenecen al mismo expediente ni al mismo tema. Transcribí cada una por separado.
+
+Procesalas EN EL ORDEN EN QUE ESTÁN ADJUNTAS. Este es el orden y el nombre de cada una:
+${listado}
 
 REGLAS CRÍTICAS:
 - Fidelidad > fluidez. Mejor "[ilegible]" que inventar.
 - Conservá grafías de época (havía, qe, Vª).
-- No expandas abreviaturas en la transcripción literal.
+- No expandas abreviaturas: transcribí lo que está escrito.
 - Tachaduras: [tachado: xxx]. Ilegibles: [ilegible] o [ilegible: aprox. N palabras].
-- Si un campo no se determina con certeza: "s/d".
-- No moralices ni interpretes con anacronismos.
+- Respetá los saltos de línea y la separación en párrafos del original.
+- No resumas, no analices, no interpretes. Solo transcribí.
+- Si una imagen está vacía, en blanco o es completamente ilegible, escribilo explícitamente.
 
-ESTRUCTURA DE SALIDA (respetar headings y orden EXACTOS):
+ESTRUCTURA DE SALIDA (respetar EXACTAMENTE, un bloque por imagen):
 
-# Caso ${id}
+## Documento 1
 
-## Imagen 1
-**Tipo de pieza:** [carátula | foja manuscrita | declaración | auto | sentencia | nota marginal | impreso | ilegible]
-**Foja/folio:** [nº si visible, sino s/d]
-**Transcripción literal:**
-> [texto exacto]
+**Transcripción:**
 
-**Notas paleográficas:** [solo si relevante]
+[texto exacto del documento, respetando párrafos y saltos de línea]
+
+**Notas paleográficas:** [solo si hay algo relevante: abreviaturas dudosas, tinta, manos distintas. Si no, omitir esta línea]
 **Confianza:** [alta | media | baja]
 
-## Imagen 2
+## Documento 2
+
 ... (idem para cada imagen, en orden de carga)
-
-## Síntesis del caso
-- **Carátula:**
-- **Juzgado / partido:**
-- **Año(s):**
-- **Partes:** [actor, demandado, testigos, funcionarios]
-- **Materia:** [civil | criminal | sucesorio | otro]
-- **Hechos:** [200-400 palabras, prosa académica]
-- **Resolución:** [si existe]
-- **Observaciones de interés historiográfico:**
-
-### CSV_CASOS
-
-\`\`\`csv
-Orden;Juzgado;año;Juzgado por;No_legajo;No_entrada;apellido y nombre;edad;estado civil;ocupacion;nacionalidad;antecedentes;lugar_reside;clasific_delito;descripción_delito;fecha-delito;lugar-delito;sumariante;nombre_juez;cantidad_testigos;resolucion;Hay sentencia?;castigo;tiempo_prision;Apelacion?;destino;OBSERVACIONES;¿Qué ES INTERESANTE DEL CASO?
-1;[valor];[valor];...;[valor]
-\`\`\`
-
-(Una sola fila de datos. Si hay múltiples acusados en el mismo caso, una fila por acusado, manteniendo Orden=1, 2, 3...)
-
-### CSV_TESTIGOS
-
-\`\`\`csv
-ORDEN;apellido y nombre;nombre-declar;edad_declar;ocupacion;nacionalidad;TEMA_declaracion;OBSERVACIONES;¿Qué ES INTERESANTE DEL CASO?
-1;[acusado];[testigo];...;[valor]
-\`\`\`
-
-(Una fila por cada testigo/declarante. "apellido y nombre" = el del acusado del caso. "nombre-declar" = el del testigo.)
-
-## DOCX
-
-# Caso ${id}: [Carátula]
-
-## Ficha técnica
-- **Juzgado:**
-- **Año:**
-- **Materia:**
-- **Partes:**
-
-## Resumen ejecutivo
-[Máx. 300 palabras, prosa fluida orientada a un investigador]
-
-## Análisis del expediente
-[Desarrollo en 3-5 párrafos: hechos, pruebas, argumentos, resolución, contexto historiográfico]
-
-## Citas textuales relevantes
-> [cita 1] (foja X)
-
-> [cita 2] (foja Y)
-
-## Anexo: transcripciones completas
-[Volcar las transcripciones literales de las imágenes, en orden, con encabezado por imagen]
 
 ---
 
-EMPEZAR AHORA. Procesar las imágenes adjuntas en orden y devolver la salida completa según la estructura indicada.`;
+EMPEZAR AHORA. Transcribir ${total === 1 ? 'la imagen adjunta' : `las ${total} imágenes adjuntas`} en orden, cada una como documento independiente, con el header "## Documento N" antes de cada una.`;
 }
 
 // === Hidratación inicial desde localStorage ===
 function hydrateFromStorage() {
-  const storedId = readFromStorage(STORAGE_KEYS.idCaso);
   const storedAnswer = readFromStorage(STORAGE_KEYS.respuesta);
-
-  if (storedId && storedId.trim()) {
-    caseIdInput.value = storedId;
-    state.caseId = storedId.trim();
-    syncCaseIdToStep2(storedId);
-  } else {
-    applyDefaultCaseId();
-  }
-
   if (storedAnswer) {
     geminiOutput.value = storedAnswer;
   }
-
   refreshPrepareBtn();
   refreshGenerateBtn();
 }
