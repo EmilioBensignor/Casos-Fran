@@ -344,8 +344,10 @@ prepareBtn.addEventListener('click', async () => {
     for (let i = 0; i < total; i++) {
       progressText.textContent = `Procesando documento ${i + 1} de ${total}…`;
       const blob = await resizeImage(state.files[i].file, 1600, 0.8);
-      // El nombre dentro del zip es exactamente el del archivo original.
-      zip.file(state.files[i].name, blob);
+      // ponytail: dentro del zip van numerados. El nombre original no sirve como
+      // entrada de zip: un "/" lo interpreta como carpeta y Gemini recibe otro
+      // nombre. El nombre real se recupera por posicion al armar el DOCX.
+      zip.file(`${String(i + 1).padStart(2, '0')}.jpg`, blob);
       labels.push(state.files[i].name);
       progressBar.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
       await new Promise(r => setTimeout(r, 0));
@@ -579,18 +581,26 @@ async function generateDocx(text) {
 
 // Arma el markdown del DOCX: un H1 de portada y un H2 por documento.
 function buildDocxMarkdown(docs) {
-  const cuerpo = docs.map(d => `## ${d.nombre}\n\n${d.cuerpo}`).join('\n\n');
-
-  // Avisar si Gemini se salteó algún archivo o escribió un nombre que no existe.
   let labels = [];
   try { labels = JSON.parse(readFromStorage(STORAGE_KEYS.nombres) || '[]'); } catch (_) {}
-  const vistos = new Set(docs.map(d => d.nombre));
-  const faltan = labels.filter(n => !vistos.has(n));
-  const raros = docs.map(d => d.nombre).filter(n => labels.length && !labels.includes(n));
 
-  let aviso = '';
-  if (faltan.length) aviso += `\n\n## Sin transcribir\n\n${faltan.map(n => `- ${n}`).join('\n')}`;
-  if (raros.length) aviso += `\n\n## Nombres que no coinciden con ningún archivo\n\n${raros.map(n => `- ${n}`).join('\n')}`;
+  // "01.jpg" -> labels[0]. El numero es lo unico que sobrevive al zip intacto.
+  const real = (n) => {
+    const m = /(\d+)\s*\.jpe?g\s*$/i.exec(String(n).trim());
+    return (m && labels[Number(m[1]) - 1]) || String(n).trim();
+  };
+
+  const vistos = new Set();
+  const cuerpo = docs.map(d => {
+    const nombre = real(d.nombre);
+    vistos.add(nombre);
+    return `## ${nombre}\n\n${d.cuerpo}`;
+  }).join('\n\n');
+
+  const faltan = labels.filter(n => !vistos.has(n));
+  const aviso = faltan.length
+    ? `\n\n## Sin transcribir\n\n${faltan.map(n => `- ${n}`).join('\n')}`
+    : '';
 
   return `# Transcripciones\n\n${cuerpo}${aviso}\n`;
 }
@@ -750,14 +760,11 @@ resetBtn.addEventListener('click', () => {
 
 function buildPrompt(labels) {
   const total = labels.length;
-  const listado = labels.map(l => `- ${l}`).join('\n');
+  const ultimo = String(total).padStart(2, '0');
 
   return `Sos un asistente experto en paleografía hispanoamericana del siglo XIX, especializado en documentos manuscritos de la provincia de Buenos Aires (~1850-1900). Conocés caligrafía cursiva de la época, abreviaturas notariales y jurídicas (Vª, Sn, Dn, fs., expt., ojª, etc.) y vocabulario decimonónico rioplatense.
 
-Voy a adjuntar ${total} ${total === 1 ? 'imagen' : 'imágenes'}. IMPORTANTE: cada imagen es un documento INDEPENDIENTE y NO necesariamente tienen relación entre sí. No busques continuidad, no asumas que pertenecen al mismo expediente ni al mismo tema. Transcribí cada una por separado.
-
-Los archivos adjuntos son:
-${listado}
+Voy a adjuntar ${total} ${total === 1 ? 'imagen' : 'imágenes'} llamadas 01.jpg, 02.jpg, ..., ${ultimo}.jpg. IMPORTANTE: cada imagen es un documento INDEPENDIENTE y NO necesariamente tienen relación entre sí. No busques continuidad, no asumas que pertenecen al mismo expediente ni al mismo tema. Transcribí cada una por separado.
 
 REGLAS CRÍTICAS:
 - Fidelidad > fluidez. Mejor "[ilegible]" que inventar.
@@ -770,14 +777,18 @@ REGLAS CRÍTICAS:
 
 ESTRUCTURA DE SALIDA (respetar EXACTAMENTE, un bloque por imagen):
 
-## ARCHIVO: [nombre exacto del archivo, con extensión, tal como figura arriba]
+## ARCHIVO: 01.jpg
 
 [texto exacto del documento, respetando párrafos y saltos de línea]
 
 **Notas paleográficas:** [solo si hay algo relevante. Si no, omitir esta línea]
 **Confianza:** [alta | media | baja]
 
-Repetir ese bloque para cada imagen. El header DEBE empezar con "## ARCHIVO: " seguido del nombre exacto del archivo que estás transcribiendo. No uses números, no inventes nombres: copiá el nombre del archivo adjunto.
+## ARCHIVO: 02.jpg
+
+[idem]
+
+Un bloque por cada imagen, de 01.jpg a ${ultimo}.jpg, en ese orden. No omitas ninguna.
 
 ---
 
