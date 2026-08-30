@@ -559,7 +559,7 @@ async function generateDocx(text) {
   if (docs.length === 0) {
     fail(
       'No se detectó ningún documento en la respuesta. ' +
-      'Revisá si incluye headers tipo "Documento 1", "Documento 2", etc. ' +
+      'Revisá si incluye headers tipo "## ARCHIVO: nombre.jpg". ' +
       'Esto puede pasar si Gemini no respetó el formato pedido.'
     );
   }
@@ -576,72 +576,34 @@ async function generateDocx(text) {
 
 // Arma el markdown del DOCX: un H1 de portada y un H2 por documento.
 function buildDocxMarkdown(docs) {
-  const stored = readFromStorage(STORAGE_KEYS.nombres);
+  const cuerpo = docs.map(d => `## ${d.nombre}\n\n${d.cuerpo}`).join('\n\n');
+
+  // Avisar si Gemini se salteó algún archivo o escribió un nombre que no existe.
   let labels = [];
-  try { labels = stored ? JSON.parse(stored) : []; } catch (_) { labels = []; }
+  try { labels = JSON.parse(readFromStorage(STORAGE_KEYS.nombres) || '[]'); } catch (_) {}
+  const vistos = new Set(docs.map(d => d.nombre));
+  const faltan = labels.filter(n => !vistos.has(n));
+  const raros = docs.map(d => d.nombre).filter(n => labels.length && !labels.includes(n));
 
-  // Mapear por el número que devolvió Gemini ("Documento 3" → labels[2]), NO por
-  // posición: si saltea o repite un documento, el orden se corre y cada
-  // transcripción quedaría bajo el nombre de archivo equivocado.
-  const usados = new Set();
-  const partes = docs.map((doc, i) => {
-    const idx = Number.isInteger(doc.num) ? doc.num - 1 : i;
-    const nombre = labels[idx];
-    let titulo;
-    if (nombre && !usados.has(idx)) {
-      usados.add(idx);
-      titulo = nombre;
-    } else if (nombre) {
-      // Gemini repitió el mismo número: no pisamos, avisamos.
-      titulo = `${nombre} (repetido, revisar)`;
-    } else {
-      titulo = doc.titulo || `Documento ${doc.num || i + 1}`;
-    }
-    return `## ${titulo}\n\n${doc.cuerpo}`;
-  });
+  let aviso = '';
+  if (faltan.length) aviso += `\n\n## Sin transcribir\n\n${faltan.map(n => `- ${n}`).join('\n')}`;
+  if (raros.length) aviso += `\n\n## Nombres que no coinciden con ningún archivo\n\n${raros.map(n => `- ${n}`).join('\n')}`;
 
-  // Avisar de los archivos que Gemini nunca transcribió.
-  const faltantes = labels
-    .map((n, k) => (usados.has(k) ? null : n))
-    .filter(Boolean);
-  const aviso = faltantes.length
-    ? `\n\n## Sin transcribir\n\n${faltantes.map(n => `- ${n}`).join('\n')}\n`
-    : '';
-
-  return `# Transcripciones\n\n${partes.join('\n\n')}${aviso}\n`;
+  return `# Transcripciones\n\n${cuerpo}${aviso}\n`;
 }
 
-// Extrae cada bloque "Documento N" de la respuesta.
-// Devuelve [{ titulo, cuerpo }] en orden de aparición.
+// Cada bloque empieza con "## ARCHIVO: nombre.jpg". El nombre lo escribe Gemini,
+// así que no hay que adivinar ningún orden ni numeración.
 function extractDocumentos(text) {
-  // Tolera "## Documento 1", "Documento 1", "### Documento 1: carátula", etc.
-  const reDoc = /^[ \t]*#{0,6}[ \t]*Documento[ \t]+(\d+)[ \t]*:?[ \t]*(.*)$/gim;
-
-  reDoc.lastIndex = 0;
-  const matches = [];
+  const re = /^[ \t]*#{0,6}[ \t]*ARCHIVO[ \t]*:[ \t]*(.+?)[ \t]*$/gim;
+  const ms = [];
   let m;
-  while ((m = reDoc.exec(text)) !== null) {
-    matches.push({
-      start: m.index,
-      end: m.index + m[0].length,
-      num: parseInt(m[1], 10),
-      resto: (m[2] || '').trim(),
-    });
-  }
-  if (matches.length === 0) return [];
+  while ((m = re.exec(text)) !== null) ms.push({ i: m.index, end: re.lastIndex, nombre: m[1].trim() });
 
-  const docs = [];
-  for (let i = 0; i < matches.length; i++) {
-    const from = matches[i].end;
-    const to = i + 1 < matches.length ? matches[i + 1].start : text.length;
-    const cuerpo = text.slice(from, to).replace(/^\s*\n/, '').replace(/\s+$/, '');
-    docs.push({
-      num: matches[i].num,
-      titulo: matches[i].resto || `Documento ${matches[i].num}`,
-      cuerpo: cuerpo || '[sin contenido]',
-    });
-  }
-  return docs;
+  return ms.map((x, k) => ({
+    nombre: x.nombre,
+    cuerpo: text.slice(x.end, k + 1 < ms.length ? ms[k + 1].i : text.length).trim() || '[sin contenido]',
+  }));
 }
 
 async function markdownToDocx(md) {
@@ -785,13 +747,13 @@ resetBtn.addEventListener('click', () => {
 
 function buildPrompt(labels) {
   const total = labels.length;
-  const listado = labels.map((l, i) => `${i + 1}. ${l}`).join('\n');
+  const listado = labels.map(l => `- ${l}`).join('\n');
 
   return `Sos un asistente experto en paleografía hispanoamericana del siglo XIX, especializado en documentos manuscritos de la provincia de Buenos Aires (~1850-1900). Conocés caligrafía cursiva de la época, abreviaturas notariales y jurídicas (Vª, Sn, Dn, fs., expt., ojª, etc.) y vocabulario decimonónico rioplatense.
 
 Voy a adjuntar ${total} ${total === 1 ? 'imagen' : 'imágenes'}. IMPORTANTE: cada imagen es un documento INDEPENDIENTE y NO necesariamente tienen relación entre sí. No busques continuidad, no asumas que pertenecen al mismo expediente ni al mismo tema. Transcribí cada una por separado.
 
-Procesalas EN EL ORDEN EN QUE ESTÁN ADJUNTAS. Este es el orden y el nombre de cada una:
+Los archivos adjuntos son:
 ${listado}
 
 REGLAS CRÍTICAS:
@@ -805,18 +767,14 @@ REGLAS CRÍTICAS:
 
 ESTRUCTURA DE SALIDA (respetar EXACTAMENTE, un bloque por imagen):
 
-## Documento 1
-
-**Transcripción:**
+## ARCHIVO: [nombre exacto del archivo, con extensión, tal como figura arriba]
 
 [texto exacto del documento, respetando párrafos y saltos de línea]
 
-**Notas paleográficas:** [solo si hay algo relevante: abreviaturas dudosas, tinta, manos distintas. Si no, omitir esta línea]
+**Notas paleográficas:** [solo si hay algo relevante. Si no, omitir esta línea]
 **Confianza:** [alta | media | baja]
 
-## Documento 2
-
-... (idem para cada imagen, en orden de carga)
+Repetir ese bloque para cada imagen. El header DEBE empezar con "## ARCHIVO: " seguido del nombre exacto del archivo que estás transcribiendo. No uses números, no inventes nombres: copiá el nombre del archivo adjunto.
 
 ---
 
