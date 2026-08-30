@@ -284,6 +284,9 @@ function handleFiles(fileList) {
     }
   }
   state.files.push(...added);
+  // Orden natural: el browser entrega los archivos alfabeticamente, asi que
+  // "VII 20 : 10.jpg" caia antes que "VII 20 : 3.jpg" y todo quedaba corrido.
+  state.files.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
   renderFileList();
   if (rejected.length) {
     alert('Estos archivos no son JPG/PNG y se ignoraron:\n\n' + rejected.join('\n'));
